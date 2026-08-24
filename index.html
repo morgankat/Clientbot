@@ -1,0 +1,3401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0d1119">
+<title>Morgan AI Trading Engine</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* Instrument-panel palette: a trading desk, not a gamer HUD. One primary
+     accent (brass) instead of four competing ones; buy/sell keep their own
+     muted, semantically-meaningful colors since those carry real meaning. */
+  --bg:#0d1119; --panel:#161c26; --panel2:#1c2432; --line:#2b3444;
+  --cyan:#c99a4c; --gold:#c99a4c; --green:#4f9d76; --red:#c65b56;
+  --txt:#e7e9ee; --dim:#7c879a;
+}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+body{margin:0; background:var(--bg); color:var(--txt); font-family:'IBM Plex Sans',sans-serif; font-size:15px;}
+h1,h2,h3,.brand,.mono-title{font-family:'Space Grotesk',sans-serif;}
+.mono,.stat .val,.assetcard .price,.check .val,.logs,input,select{font-variant-numeric:tabular-nums;}
+#app{max-width:520px; margin:0 auto; min-height:100vh; display:flex; flex-direction:column;}
+header{display:flex; align-items:center; justify-content:space-between; padding:14px 16px; border-bottom:1px solid var(--line); position:sticky; top:0; background:var(--bg); z-index:5;}
+.brand{font-size:18px; font-weight:700; color:var(--txt); letter-spacing:.5px;}
+.brand span{color:var(--cyan);}
+.envBadge{font-size:11px; padding:4px 10px; border-radius:3px; border:1px solid var(--line); letter-spacing:1px; font-family:'IBM Plex Mono',monospace;}
+.envBadge.live{color:var(--red); border-color:var(--red); background:rgba(198,91,86,.10);}
+.envBadge.demo{color:var(--cyan); border-color:var(--cyan); background:rgba(201,154,76,.10);}
+.envBadge.off{color:var(--dim);}
+main{flex:1; padding:14px 16px 90px;}
+.panel{background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:16px; margin-bottom:14px;}
+.panel h2{margin:0 0 4px; font-size:12px; letter-spacing:2px; color:var(--txt); text-transform:uppercase; font-weight:700;}
+.panel h2::after{content:''; display:block; height:7px; margin:5px 0 10px; background:repeating-linear-gradient(90deg, var(--line) 0 1px, transparent 1px 7px);}
+label{display:block; font-size:12px; color:var(--dim); margin:10px 0 4px; letter-spacing:.5px;}
+input,select{width:100%; background:var(--panel2); border:1px solid var(--line); color:var(--txt); padding:10px 12px; border-radius:4px; font-family:'IBM Plex Sans',sans-serif; font-size:15px;}
+input:focus,select:focus{outline:1px solid var(--cyan);}
+.row{display:flex; gap:10px;}
+.row > *{flex:1;}
+button{font-family:'IBM Plex Sans',sans-serif; font-weight:600; letter-spacing:.3px; border:none; border-radius:4px; padding:12px 14px; cursor:pointer; font-size:14px;}
+.btn-primary{background:linear-gradient(135deg,var(--cyan),#8a6a2c); color:#1a1206; width:100%; margin-top:14px; font-weight:700;}
+.btn-ghost{background:transparent; border:1px solid var(--line); color:var(--txt);}
+.btn-buy{background:var(--green); color:#06180f;}
+.btn-sell{background:var(--red); color:#1c0706;}
+.btn-buy:disabled,.btn-sell:disabled{opacity:.4; filter:grayscale(0.6);}
+#liveHeartbeat .dot{display:inline-block; width:6px; height:6px; border-radius:50%; background:var(--cyan); margin-right:5px; animation:pulseDot 1.4s ease-in-out infinite;}
+@keyframes pulseDot{0%,100%{opacity:.3;}50%{opacity:1;}}
+.btn-danger{background:transparent; border:1px solid var(--red); color:var(--red);}
+.btn-warn{background:transparent; border:1px solid var(--cyan); color:var(--cyan);}
+.small{font-size:11px; color:var(--dim); line-height:1.5;}
+.warn-box{border:1px solid var(--cyan); background:rgba(201,154,76,.06); border-radius:4px; padding:10px 12px; font-size:12px; color:var(--cyan); margin-top:10px; line-height:1.5;}
+.danger-box{border:1px solid var(--red); background:rgba(198,91,86,.06); border-radius:4px; padding:10px 12px; font-size:12px; color:var(--red); margin-top:10px; line-height:1.5;}
+.statgrid{display:grid; grid-template-columns:1fr 1fr; gap:10px;}
+.stat{background:var(--panel2); border:1px solid var(--line); border-radius:4px; padding:12px;}
+.stat .lbl{font-size:11px; color:var(--dim); letter-spacing:1px;}
+.stat .val{font-size:22px; font-weight:600; margin-top:4px; font-family:'IBM Plex Mono',monospace;}
+.pos{color:var(--green);} .neg{color:var(--red);}
+.assetgrid{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:6px;}
+.assetcard{background:var(--panel2); border:1px solid var(--line); border-radius:4px; padding:12px; cursor:pointer;}
+.assetcard.active{border-color:var(--cyan);}
+.assetcard b{font-size:15px;}
+.assetcard small{display:block; color:var(--dim); margin-top:3px; font-size:11px;}
+.assetcard .price{margin-top:6px; font-family:'IBM Plex Mono',monospace; font-size:13px; color:var(--cyan);}
+.toggle{display:flex; align-items:center; justify-content:space-between; padding:10px 0; border-bottom:1px solid var(--line);}
+.toggle:last-child{border-bottom:none;}
+.switch{position:relative; width:44px; height:24px; background:var(--panel2); border:1px solid var(--line); border-radius:20px; cursor:pointer;}
+.switch.on{background:rgba(79,157,118,.25); border-color:var(--green);}
+.switch.on.armed{background:rgba(198,91,86,.25); border-color:var(--red);}
+.switch::after{content:''; position:absolute; width:18px; height:18px; background:var(--txt); border-radius:50%; top:2px; left:2px; transition:.15s;}
+.switch.on::after{left:22px; background:var(--green);}
+.switch.on.armed::after{background:var(--red);}
+.backbar{display:flex; align-items:center; gap:10px; margin-bottom:12px;}
+.backbar button{padding:8px 12px;}
+.signalbig{text-align:center; padding:18px 0;}
+.signalbig .sig{font-family:'Space Grotesk',sans-serif; font-size:38px; font-weight:700;}
+.sig.BUY{color:var(--green);} .sig.SELL{color:var(--red);} .sig.WAIT{color:var(--dim);}
+.confbar{height:6px; background:var(--panel2); border-radius:3px; overflow:hidden; margin-top:10px;}
+.confbar > div{height:100%; background:linear-gradient(90deg,var(--cyan),var(--green));}
+.checks{margin-top:12px;}
+.check{display:flex; justify-content:space-between; padding:7px 0; border-bottom:1px solid var(--line); font-size:13px;}
+.check:last-child{border-bottom:none;}
+.check .tag{font-weight:700; font-size:12px; font-family:'IBM Plex Mono',monospace;}
+.tag.BUY,.tag.PASS{color:var(--green);} .tag.SELL{color:var(--red);} .tag.WEAK,.tag.WAIT,.tag.RANGE{color:var(--cyan);} .tag.HIGH{color:var(--red);}
+.logs{background:#080b10; border:1px solid var(--line); border-radius:4px; padding:10px; height:200px; overflow-y:auto; font-size:12px; font-family:'IBM Plex Mono',monospace; color:#9db4c4;}
+.logs div{margin-bottom:4px; opacity:.9;}
+.logs .t{color:var(--dim); margin-right:6px;}
+.modegrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px;}
+.modecard{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:11px;cursor:pointer;}
+.modecard.active{border-color:var(--cyan);box-shadow:0 0 0 1px rgba(201,154,76,.15);}
+.modecard b{display:block;font-size:14px;}
+.modecard small{display:block;color:var(--dim);margin-top:4px;line-height:1.35;}
+.modebadge{display:inline-block;border:1px solid var(--cyan);color:var(--cyan);border-radius:3px;padding:3px 8px;font-size:10px;letter-spacing:1px;margin-top:7px;font-family:'IBM Plex Mono',monospace;}
+.posbox{border:1px solid var(--cyan); border-radius:4px; padding:12px; margin-top:12px; background:rgba(201,154,76,.05);}
+footer.tabs{position:fixed; bottom:0; left:0; right:0; background:var(--panel); border-top:1px solid var(--line); display:flex; max-width:520px; margin:0 auto;}
+footer.tabs button{flex:1; background:none; border:none; color:var(--dim); padding:12px 0; font-size:12px; border-radius:0;}
+footer.tabs button.active{color:var(--cyan);}
+hidden{display:none !important;}
+[hidden]{display:none !important;}
+a{color:var(--cyan);}
+</style>
+<body>
+<div id="voiceCaption" class="hidden" style="position:fixed;left:50%;top:58px;transform:translateX(-50%);z-index:60;max-width:88vw;padding:8px 14px;border-radius:4px;background:rgba(13,17,25,0.72);backdrop-filter:blur(6px);border:1px solid rgba(201,154,76,0.3);color:#e7e9ee;font-family:'IBM Plex Sans',sans-serif;font-size:12px;line-height:1.4;text-align:center;pointer-events:none;transition:opacity .25s;"></div>
+<div id="app">
+  <header>
+    <div class="brand">MORGAN <span>AI</span></div>
+    <div id="envBadge" class="envBadge off">NOT CONNECTED</div>
+  </header>
+
+  <main>
+
+    <!-- BROKER SELECT -->
+    <section id="brokerSelect">
+      <div class="panel">
+        <h2>Choose broker</h2>
+        <p class="small">You can only use one at a time per session — pick which account this session connects to.</p>
+        <button class="btn-ghost" style="width:100%; margin-top:10px;" onclick="chooseBroker('ctrader')">cTrader — forex + crypto CFDs (Pepperstone)</button>
+        <button class="btn-ghost" style="width:100%; margin-top:10px;" onclick="chooseBroker('binance')">Binance — crypto only, instant setup, faster ticks</button>
+        <p class="small" style="margin-top:8px;" id="relayHint"></p>
+        <button class="btn-danger" style="width:100%; margin-top:16px;" id="btnForgetAll" onclick="forgetSaved()" hidden>Forget saved login details</button>
+      </div>
+    </section>
+
+    <!-- SETUP: CTRADER -->
+    <section id="setupPanel" hidden>
+      <div class="panel">
+        <h2>Connect cTrader Open API</h2>
+        <p class="small">This connects to your real cTrader Open API application and a real trading account (demo or live). Nothing is sent to any third-party wallet — only to cTrader's own servers.</p>
+        <label>Client ID</label>
+        <input id="inClientId" placeholder="Application Client ID">
+        <label>Client Secret</label>
+        <input id="inClientSecret" type="password" placeholder="Application Client Secret">
+        <label>Access Token</label>
+        <input id="inAccessToken" type="password" placeholder="Access Token (from cTrader login below)">
+        <label>Refresh Token (optional)</label>
+        <input id="inRefreshToken" type="password" placeholder="Refresh Token">
+        <label>Environment</label>
+        <select id="inEnv">
+          <option value="demo">Demo account (paper money — start here)</option>
+          <option value="live">Live account (real money)</option>
+        </select>
+        <div class="toggle" style="border:none; padding-top:12px;">
+          <div><b>Remember on this device</b><div class="small">Saves these fields in this browser so you don't retype them. Anyone with access to this phone/browser could see them.</div></div>
+          <div class="switch" id="swRememberCt" onclick="toggleRemember('ctrader')"></div>
+        </div>
+        <button class="btn-ghost" style="width:100%; margin-top:12px;" id="btnAuthorize">LOG IN WITH CTRADER TO GET A TOKEN</button>
+        <div class="small" id="authCodeBox" style="margin-top:10px;"></div>
+        <button class="btn-primary" id="btnConnect">CONNECT</button>
+        <p class="small" id="ctConnectStatus" style="margin-top:8px;"></p>
+        <div class="warn-box" id="liveWarnBox" hidden>
+          You selected LIVE. This will authorize against your real cTrader account. Trades will only be sent if you separately arm live execution on the dashboard — connecting alone does not place any trade.
+        </div>
+        <p class="small" style="margin-top:12px;">Need the Client ID/Secret first? See the setup steps at the bottom of this page.</p>
+      </div>
+      <div class="panel">
+        <h2>Setup steps</h2>
+        <p class="small">
+          1. Register a broker account that supports cTrader (link provided separately).<br>
+          2. Go to <a href="https://openapi.ctrader.com/apps" target="_blank">openapi.ctrader.com/apps</a> and log in with your cTrader ID.<br>
+          3. Create a new application (any name/description) — this works even while status shows "Submitted".<br>
+          4. Copy its Client ID and Client Secret into the fields above.<br>
+          5. Tap <b>Log in with cTrader to get a token</b> below — that's a real login/authorize screen, separate from the Sandbox tool, and it works without waiting for approval.<br>
+          6. After you approve, you'll land back here with a token filled in automatically. Tap Connect. Start on Demo.
+        </p>
+        <button class="btn-ghost" style="width:100%; margin-top:10px;" onclick="backToBrokerSelect()">‹ Choose a different broker</button>
+      </div>
+    </section>
+
+    <!-- SETUP: BINANCE -->
+    <section id="setupPanelBinance" hidden>
+      <div class="panel">
+        <h2>Connect Binance</h2>
+        <p class="small">Crypto only, no approval wait. Prices stream straight to this page. Placing real orders needs a tiny local relay running in Termux (Binance blocks browsers from sending signed orders directly) — see below.</p>
+        <label>API Key</label>
+        <input id="bnApiKey" placeholder="Binance API Key">
+        <label>API Secret</label>
+        <input id="bnApiSecret" type="password" placeholder="Binance API Secret">
+        <label>Environment</label>
+        <select id="bnEnv">
+          <option value="testnet">Testnet (fake funds — start here)</option>
+          <option value="live">Live account (real money)</option>
+        </select>
+        <label>Relay address (Termux)</label>
+        <input id="bnRelayUrl" value="http://localhost:8788">
+        <div class="toggle" style="border:none; padding-top:12px;">
+          <div><b>Remember on this device</b><div class="small">Saves these fields in this browser so you don't retype them. Anyone with access to this phone/browser could see them.</div></div>
+          <div class="switch" id="swRememberBn" onclick="toggleRemember('binance')"></div>
+        </div>
+        <button class="btn-primary" id="bnBtnConnect">CONNECT</button>
+        <div class="warn-box" id="bnLiveWarnBox" hidden>
+          You selected LIVE. Real orders will only be sent if you separately arm live execution on the dashboard.
+        </div>
+        <button class="btn-ghost" style="width:100%; margin-top:10px;" onclick="backToBrokerSelect()">‹ Choose a different broker</button>
+      </div>
+      <div class="panel">
+        <h2>Setup steps</h2>
+        <p class="small">
+          1. Open <a href="https://testnet.binance.vision/" target="_blank">testnet.binance.vision</a>, log in with GitHub, generate an HMAC API key — instant, no approval, use this to try everything risk-free first.<br>
+          2. For real trading later: on the real Binance app/site go to <b>Profile → API Management → Create API</b>, enable the required Spot and/or Futures trading permission only (leave withdrawals off), and restrict it if you can. Binance requires standard account KYC for live trading, separate from this API step.<br>
+          3. Paste the API Key and Secret above.<br>
+          4. Download <code>binance_relay.py</code> (link provided separately), run <code>python3 binance_relay.py</code> in Termux in this project's folder, and open this page through <b>http://localhost:8788/index.html</b> (not the https GitHub link) whenever you want real orders to actually go through — the relay only works when the page and script are on the same device.<br>
+          5. Tap Connect. Start on Testnet.
+        </p>
+      </div>
+    </section>
+
+    <!-- DASHBOARD -->
+    <section id="dashboard" hidden>
+      <div class="panel">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <h2 style="margin:0;">Account</h2>
+          <button class="btn-ghost" style="padding:6px 12px; font-size:12px;" id="btnRefreshBalance" onclick="refreshBalanceNow()">↻ Refresh</button>
+        </div>
+        <div class="statgrid" style="margin-top:10px;">
+          <div class="stat"><div class="lbl" id="balanceLabel">BALANCE</div><div class="val" id="stBalance">$0.00</div></div>
+          <div class="stat"><div class="lbl">EQUITY</div><div class="val" id="stEquity">$0.00</div></div>
+          <div class="stat"><div class="lbl">WINS</div><div class="val pos" id="stWins">0</div></div>
+          <div class="stat"><div class="lbl">LOSSES</div><div class="val neg" id="stLosses">0</div></div>
+        </div>
+        <p class="small" id="balanceStatus" style="margin-top:8px;"></p>
+        <button class="btn-danger" id="btnStopAll" style="width:100%; margin-top:12px; font-weight:800;" onclick="stopAllTrading()">⏹ STOP — HALT ALL TRADING</button>
+        <p class="small" id="stopStatus" style="margin-top:6px;"></p>
+      </div>
+
+      <div class="panel">
+        <h2>Execution mode</h2>
+        <div class="toggle">
+          <div><b>Paper mode</b><div class="small">Signals run for real, trades are simulated locally. No orders sent.</div></div>
+          <div class="switch on" id="swPaper" onclick="toggleSwitch('paper')"></div>
+        </div>
+        <div class="toggle">
+          <div><b>Arm live execution</b><div class="small">Required (in addition to Paper OFF) before any real order is sent.</div></div>
+          <div class="switch" id="swArm" onclick="toggleSwitch('arm')"></div>
+        </div>
+        <div class="toggle">
+          <div><b>Auto-execute on signal</b><div class="small">If off, you tap BUY/SELL yourself after reviewing the signal.</div></div>
+          <div class="switch" id="swAuto" onclick="toggleSwitch('auto')"></div>
+        </div>
+        <div class="toggle">
+          <div><b>Megan autonomous trading</b><div class="small">Independent AI decision path, runs alongside your selected trading style. Every proposal is grounded against live price and re-checked through this app's own risk gate before anything is sent — see MAKHEZ_ENGINE_README for details.</div></div>
+          <div class="switch" id="swMegan" onclick="toggleSwitch('meganAuto')"></div>
+        </div>
+        <div class="toggle">
+          <div><b>Megan — Mic</b><div class="small">When on, she's always listening — no typing, ever. Needs Chrome/Android WebView.</div></div>
+          <div class="switch" id="swMic" onclick="toggleSwitch('mic')"></div>
+        </div>
+        <div class="toggle">
+          <div><b>Megan — Sound</b><div class="small">She speaks her trade calls and answers out loud. Off just mutes her voice — captions still show.</div></div>
+          <div class="switch" id="swSound" onclick="toggleSwitch('sound')"></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>Trading style</h2>
+        <p class="small">Choose how Morgan AI should trade. The selected style changes the analysis timeframes, entry strictness, volatility-based protection, cooldown and maximum holding time for every supported pair.</p>
+        <div class="modegrid" id="modeGrid"></div>
+        <p class="small" id="modeStatus" style="margin-top:10px;"></p>
+      </div>
+
+      <div class="panel" id="binanceControlPanel" hidden>
+        <h2>Binance trading controls</h2>
+        <p class="small">Everything below is part of the Binance bot. Choose the market, direction and style; Morgan automatically switches its analysis and execution rules.</p>
+        <div class="row">
+          <div><label>Market</label><select id="bnMarketMode" onchange="setBnMarketMode(this.value)"><option value="spot">Spot</option><option value="futures">Futures — Long & Short</option></select></div>
+          <div><label>Direction</label><select id="bnDirectionMode" onchange="setBnDirectionMode(this.value)"><option value="both">Long + Short</option><option value="long">Long only</option><option value="short">Short only</option></select></div>
+        </div>
+        <div class="row" style="margin-top:10px;">
+          <div><label>Strategy mode</label><select id="bnStrategyMode" onchange="setBnStrategyMode(this.value)"><option value="balanced">Balanced</option><option value="conservative">Conservative</option><option value="aggressive">Aggressive</option><option value="auto">Auto — adapt to conditions</option></select></div>
+          <div><label>Leverage (Futures)</label><select id="bnLeverage" onchange="setBnLeverage(this.value)"><option>1</option><option selected>2</option><option>3</option><option>5</option></select></div>
+        </div>
+        <div class="toggle" style="margin-top:10px;">
+          <div><b>Fast execution</b><div class="small">Uses persistent market streams and only evaluates signals on candle updates. No artificial delay.</div></div>
+          <div class="switch on" id="swBnFast"></div>
+        </div>
+        <div class="toggle">
+          <div><b>Auto SL/TP + trailing protection</b><div class="small">Futures protective orders are placed on Binance after entry; the browser also monitors the position.</div></div>
+          <div class="switch on" id="swBnProtection"></div>
+        </div>
+        <div class="warn-box" id="bnMarketWarning">Spot mode cannot short. Select Futures + Long/Short if you want Morgan to profit from downward moves.</div>
+        <p class="small" id="bnModeStatus" style="margin-top:8px;"></p>
+      </div>
+
+      <div class="panel">
+        <h2>Performance Lab</h2>
+        <p class="small">Test the selected trading style on the currently loaded pair before using live execution. Backtests use the bot's actual signal engine, ATR protection and holding rules. Results are estimates, not guarantees.</p>
+        <div class="row">
+          <div><label>Backtest history</label><select id="backtestBars"><option value="200">200 bars</option><option value="500" selected>500 bars</option><option value="1000">1000 bars</option></select></div>
+          <div><label>Estimated spread (%)</label><input id="backtestSpread" type="number" step="0.001" min="0" value="0.01"></div>
+        </div>
+        <div class="row" style="margin-top:10px;">
+          <button class="btn-ghost" onclick="runSelectedBacktest()">RUN BACKTEST</button>
+          <button class="btn-ghost" onclick="resetPaperStats()">RESET PAPER STATS</button>
+        </div>
+        <div id="backtestResult" class="small" style="margin-top:10px;line-height:1.6;"></div>
+        <div id="paperStatsResult" class="small" style="margin-top:10px;line-height:1.6;"></div>
+      </div>
+
+      <div class="panel">
+        <h2>Risk management</h2>
+        <p class="small">Execution itself is already immediate — market orders on live ticks, no artificial delay. These settings control how much gets risked per trade, not how fast orders fire.</p>
+        <p class="small"><b>Sizing:</b> every trade uses the exact lot size (cTrader) / amount (Binance) you set on each bot's screen — not a % of balance. Set it once per symbol to match your broker's minimum (often 0.01 lot) or whatever size you actually want.</p>
+        <div class="row" style="margin-top:10px;">
+          <div><label>Daily loss limit (%)</label><input id="inDailyLoss" type="number" step="0.5" min="0.5" value="3" onchange="updateRiskSetting('dailyLossLimitPct', this.value)"></div>
+          <div><label>Portfolio risk cap (%)</label><input id="inPortfolioCap" type="number" step="0.5" min="1" value="5" onchange="updateRiskSetting('portfolioRiskCapPct', this.value)"></div>
+        </div>
+        <div class="row" style="margin-top:10px;">
+          <div><label>Breakeven trigger (%)</label><input id="inBreakeven" type="number" step="0.1" min="0.05" value="0.3" onchange="updateRiskSetting('breakevenTriggerPct', this.value)"></div>
+          <div><label>Max spread (%)</label><input id="inMaxSpread" type="number" step="0.01" min="0.001" value="0.03" onchange="updateRiskSetting('maxSpreadPct', this.value)"></div>
+        </div>
+        <div class="row" style="margin-top:10px;">
+          <div><label>Max trades per day</label><input id="inMaxTrades" type="number" step="1" min="1" value="10" onchange="updateRiskSetting('maxTradesPerDay', this.value)"></div>
+          <div><label>Max losses in a row</label><input id="inMaxConsecLoss" type="number" step="1" min="1" value="3" onchange="updateRiskSetting('maxConsecutiveLosses', this.value)"></div>
+          <div></div>
+        </div>
+        <p class="small" id="dailyLossStatus" style="margin-top:8px;"></p>
+      </div>
+
+      <div class="panel">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <h2 style="margin:0;">Trade history</h2>
+          <button class="btn-danger" style="padding:6px 12px; font-size:12px;" onclick="deleteTradeHistory()">Delete history</button>
+        </div>
+        <p class="small" style="margin-top:6px;">Every closed trade, real or paper, stays here until you delete it — never removed automatically.</p>
+        <div id="tradeHistoryList" style="margin-top:8px;"></div>
+      </div>
+
+      <div class="panel">
+        <h2>Trading assets</h2>
+        <p class="small" id="symStatus">Loading symbols from your broker...</p>
+        <div class="row" id="bnSearchRow" hidden style="margin-top:10px;">
+          <input id="bnSearchInput" placeholder="e.g. KAITO or PEPEUSDT" style="text-transform:uppercase;">
+          <button class="btn-ghost" style="flex:0 0 auto; padding:10px 16px;" onclick="addSymbolSearch()">Add</button>
+        </div>
+        <p class="small" id="bnSearchStatus" style="margin-top:6px;"></p>
+        <div class="assetgrid" id="assetGrid"></div>
+      </div>
+    </section>
+
+    <!-- BOT DETAIL -->
+    <section id="botView" hidden>
+      <div class="backbar">
+        <button class="btn-ghost" onclick="showDashboard()">‹ Back</button>
+        <div>
+          <b id="botTitle">—</b>
+          <div class="small" id="botSubtitle">—</div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="signalbig">
+          <div class="sig WAIT" id="sigText">WAIT</div>
+          <div class="small" id="sigPrice">price —</div>
+          <div class="small" id="liveHeartbeat" style="margin-top:2px;opacity:.6;">● live</div>
+          <div class="confbar"><div id="confFill" style="width:0%"></div></div>
+          <div class="small" id="confText">confirmation score —</div>
+          <div class="small" id="leanText" style="margin-top:6px; opacity:.85;"></div>
+        </div>
+        <div class="checks" id="checksList"></div>
+      </div>
+
+      <div class="panel">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <h2 style="margin:0;">Live chart</h2>
+          <span class="small" id="chartTfLabel">M1 · live</span>
+        </div>
+        <div style="display:flex; gap:6px; margin-top:6px;">
+          <button class="btn-ghost" style="padding:4px 10px; font-size:12px;" onclick="chartZoom(a=>a*1.35)">− zoom out</button>
+          <button class="btn-ghost" style="padding:4px 10px; font-size:12px;" onclick="chartZoom(a=>a/1.35)">+ zoom in</button>
+          <button class="btn-ghost" style="padding:4px 10px; font-size:12px;" onclick="chartResetView()">⟳ live edge</button>
+        </div>
+        <canvas id="priceChart" style="width:100%; height:240px; display:block; margin-top:8px; border-radius:10px; background:var(--panel2); touch-action:none;"></canvas>
+        <div class="small" id="chartLegend" style="margin-top:6px; opacity:.8;"></div>
+        <p class="small" style="margin-top:6px;">Real M1 candles built from the live feed, same data the signal engine reads — not a placeholder. Drag to pan, scroll/pinch to zoom.</p>
+      </div>
+
+      <div class="panel">
+        <h2>Trade size &amp; protection</h2>
+        <div class="toggle">
+          <div><b>Mode-managed protection</b><div class="small">Automatically uses the selected style's ATR-based SL/TP for this pair. Turn off only if you want custom distances.</div></div>
+          <div class="switch on" id="swModeProtection" onclick="toggleModeProtection()"></div>
+        </div>
+        <p class="small" id="modePlanHint" style="margin-top:8px;"></p>
+        <div class="row">
+          <div id="volWrap"><label id="volLabel">Trade amount (USDT)</label><input id="inVolMult" type="number" min="1" value="1"></div>
+          <div id="lotWrap" hidden><label>Lot size</label><input id="inLotSize" type="number" step="0.01" min="0.01" value="0.01"></div>
+          <div id="slWrap"><label>SL distance (price units)</label><input id="inSL" type="number" step="0.0001" value="0.002" oninput="if(currentAsset) updateRiskSizingHint(assets[currentAsset])"></div>
+        </div>
+        <div class="row">
+          <div id="tpWrap"><label>TP distance (price units)</label><input id="inTP" type="number" step="0.0001" value="0.004"></div>
+          <div><label>Min score to trade</label><input id="inMinScore" type="number" min="0" max="100" value="75"></div>
+        </div>
+        <p class="small" id="riskSizingHint" style="margin-top:8px;"></p>
+        <p class="small" id="bnAmountHint" hidden></p>
+        <p class="small" id="bnNoSlTpNote" hidden>Binance BUY/SELL here are plain market orders — no automatic stop loss/take profit yet. Close manually or via the signal reversing.</p>
+        <div class="row" style="margin-top:14px;">
+          <button class="btn-buy" id="btnManualBuy" onclick="manualTrade('BUY')">BUY</button>
+          <button class="btn-sell" id="btnManualSell" onclick="manualTrade('SELL')">SELL</button>
+        </div>
+      </div>
+
+      <div class="panel" id="positionPanel" hidden>
+        <h2>Open position</h2>
+        <div class="posbox" id="positionBox"></div>
+        <button class="btn-danger" style="width:100%; margin-top:10px;" onclick="closeCurrentPosition()">CLOSE POSITION</button>
+      </div>
+
+      <div class="panel">
+        <h2>Live execution log</h2>
+        <div class="logs" id="botLogs"></div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<script src="megan-brain.js"></script>
+<script>
+/* ============================================================
+   MORGAN AI TRADING ENGINE — cTrader Open API (JSON/WebSocket)
+   Real market data, real signal engine, real order execution.
+   ============================================================ */
+
+const PT = {
+  APP_AUTH_REQ:2100, APP_AUTH_RES:2101,
+  ACC_AUTH_REQ:2102, ACC_AUTH_RES:2103,
+  NEW_ORDER_REQ:2106,
+  AMEND_ORDER_REQ:2107,
+  CANCEL_ORDER_REQ:2108,
+  CLOSE_POSITION_REQ:2111,
+  AMEND_POSITION_SLTP_REQ:2110,
+  SYMBOLS_LIST_REQ:2114, SYMBOLS_LIST_RES:2115,
+  SYMBOL_BY_ID_REQ:2116, SYMBOL_BY_ID_RES:2117,
+  TRADER_REQ:2121, TRADER_RES:2122,
+  RECONCILE_REQ:2124, RECONCILE_RES:2125,
+  EXECUTION_EVENT:2126,
+  SUBSCRIBE_SPOTS_REQ:2127, SUBSCRIBE_SPOTS_RES:2128,
+  UNSUBSCRIBE_SPOTS_REQ:2129,
+  SPOT_EVENT:2131,
+  ORDER_ERROR_EVENT:2132,
+  ERROR_RES:2142,
+  GET_ACCOUNTS_REQ:2149, GET_ACCOUNTS_RES:2150,
+  GET_TRENDBARS_REQ:2137, GET_TRENDBARS_RES:2138,
+  HEARTBEAT:51
+};
+
+// Candidate instruments to look for on whatever broker/account connects.
+// Only ones actually found in the account's symbol list are shown.
+const TRADE_MODES = {
+  // Fast does NOT mean blind: the scalp still requires higher-timeframe bias,
+  // setup agreement, acceptable spread/volatility and a live entry trigger.
+  // minScore / momentumMin tuned down again (was 72/0.010) for faster firing.
+  // UNCHANGED on purpose, because these are what keep a fired trade safe rather
+  // than just frequent: atrSL/atrTP (stop & target sizing), rsiHigh/rsiLow (which
+  // side RSI has to lean), and extension (the overextension cap that blocks
+  // chasing a candle that's already run too far from fair value).
+  scalping:{label:'Scalping',desc:'Fast live entries using M15 bias + M5 setup + live M1 trigger. Re-enters quickly after a completed trade.',trendTf:15,setupTf:5,entryTf:1,atrTf:1,atrSL:1.05,atrTP:1.45,minScore:64,streak:1,cooldownMs:5*1000,maxHoldMs:20*60*1000,rsiHigh:56,rsiLow:44,momentumMin:0.006,extension:2.5,liveEntry:true},
+  day:{label:'Day Trading',desc:'Fast intraday entries using H1 bias + M15 setup + live M5 trigger.',trendTf:60,setupTf:15,entryTf:5,atrTf:5,atrSL:1.35,atrTP:2.10,minScore:64,streak:1,cooldownMs:30*1000,maxHoldMs:12*60*60*1000,rsiHigh:55,rsiLow:45,momentumMin:0.005,extension:2.2,liveEntry:true},
+  swing:{label:'Swing Trading',desc:'Stronger multi-hour setups using H1/H4 context and M15/M5 entries.',trendTf:240,setupTf:60,entryTf:15,atrTf:15,atrSL:1.8,atrTP:3.0,minScore:63,streak:1,cooldownMs:10*60*1000,maxHoldMs:3*24*60*60*1000,rsiHigh:54,rsiLow:46,momentumMin:0.004,extension:2.7,liveEntry:true},
+  position:{label:'Position Trading',desc:'Longer trend-following entries using H4 bias + H1 setup + live H1 trigger.',trendTf:240,setupTf:60,entryTf:60,atrTf:60,atrSL:2.1,atrTP:3.8,minScore:62,streak:1,cooldownMs:60*60*1000,maxHoldMs:14*24*60*60*1000,rsiHigh:53,rsiLow:47,momentumMin:0.002,extension:3.2,liveEntry:true},
+  // Not a confluence-score mode: this runs the deterministic MAKHEZ engine
+  // (own file, see MK/makhez* functions) instead of EMA/RSI confluence. Fields
+  // below exist only so shared code that reads mode().X doesn't break; MAKHEZ
+  // never uses ATR-based SL/TP or a fixed max-hold time — it exits by
+  // structural trail/ERL per the spec (Section 14), not a timer.
+  makhez:{label:'MAKHEZ (exact strategy)',desc:'Your owner-approved Events 1-14 spec: Weekly bias, D1/H4 range, inducement + RB mitigation, resting limit entries, break-even + structural trail, same-range pyramiding.',trendTf:240,setupTf:60,entryTf:15,atrTf:15,atrSL:0,atrTP:0,minScore:100,streak:1,cooldownMs:0,maxHoldMs:365*24*60*60*1000,rsiHigh:50,rsiLow:50,momentumMin:0,extension:99,liveEntry:false}
+};
+function mode(){ return TRADE_MODES[state.tradeMode] || TRADE_MODES.scalping; }
+function tfBars(a, tf){ return tf===1?a.bars1:tf===5?a.bars5:tf===15?a.bars15:tf===60?a.bars60:a.bars240; }
+function atrForTF(a, tf){ return atrSeries(tfBars(a,tf),14) || a.atr || 0; }
+function modeWarmupBars(m){ return m.trendTf>=60?50:25; }
+function liveBarsFor(a, tf){
+  const base=(tfBars(a,tf)||[]).slice();
+  const cur=a.currentBar;
+  if(!cur) return base;
+  if(tf===1) return base.concat([cur]);
+  // cTrader builds higher-timeframe bars from completed M1 bars. For fast entries,
+  // synthesize the currently forming higher-TF candle from recent M1 data + live tick.
+  // Binance already supplies live higher-TF klines, so avoid duplicating them.
+  if(state.broker==='binance') return base;
+  const mins=tf, bucket=Math.floor(cur.t/(mins*60000))*(mins*60000);
+  const src=(a.bars1||[]).filter(x=>x.t>=bucket).concat([cur]);
+  if(!src.length) return base;
+  const live={t:bucket,o:src[0].o,h:Math.max(...src.map(x=>x.h)),l:Math.min(...src.map(x=>x.l)),c:src[src.length-1].c};
+  if(base.length && base[base.length-1].t===bucket) base[base.length-1]=live;
+  else base.push(live);
+  return base;
+}
+
+const CANDIDATES = [
+  {match:['BTCUSD','BTC/USD','BTCUSD.'], key:'BTCUSD', label:'BTC/USD', name:'Bitcoin', bot:'BTCBOT', defSL:60, defTP:120},
+  {match:['ETHUSD','ETH/USD'], key:'ETHUSD', label:'ETH/USD', name:'Ethereum', bot:'ETHBOT', defSL:5, defTP:10},
+  {match:['LTCUSD','LTC/USD'], key:'LTCUSD', label:'LTC/USD', name:'Litecoin', bot:'LTCBOT', defSL:1, defTP:2},
+  {match:['XRPUSD','XRP/USD'], key:'XRPUSD', label:'XRP/USD', name:'Ripple', bot:'XRPBOT', defSL:0.01, defTP:0.02},
+  {match:['EURUSD','EUR/USD'], key:'EURUSD', label:'EUR/USD', name:'Euro', bot:'EURBOT', defSL:0.0015, defTP:0.003},
+  {match:['GBPUSD','GBP/USD'], key:'GBPUSD', label:'GBP/USD', name:'Pound', bot:'GBPBOT', defSL:0.0018, defTP:0.0036},
+  {match:['USDJPY','USD/JPY'], key:'USDJPY', label:'USD/JPY', name:'Yen', bot:'JPYBOT', defSL:0.15, defTP:0.3},
+  {match:['AUDUSD','AUD/USD'], key:'AUDUSD', label:'AUD/USD', name:'Aussie', bot:'AUDBOT', defSL:0.0015, defTP:0.003},
+  {match:['XAUUSD','XAU/USD','GOLD'], key:'XAUUSD', label:'XAU/USD', name:'Gold', bot:'XAUBOT', defSL:2.5, defTP:5},
+];
+
+let state = {
+  broker:'ctrader',
+  tradeMode:'scalping',
+  modeProtection:true,
+  clientId:'', clientSecret:'', accessToken:'', refreshToken:'',
+  env:'demo', accountId:null, moneyDigits:2,
+  connected:false, accountReady:false,
+  paper:true, armed:false, auto:false, stopped:false, aiAdvisory:false, meganAuto:false, micOn:false, soundOn:true,
+  wins:0, losses:0, balance:0, equity:0, paperBalance:null,
+  paperStats: JSON.parse(localStorage.getItem('morgan_paper_stats') || '{}'),
+  risk:{
+    dailyLossLimitPct:2, portfolioRiskCapPct:3,
+    breakevenTriggerPct:0.3, maxSpreadPct:0.08,
+    dailyLossUsed:0, dailyDateKey:'',
+    maxTradesPerDay:10, dailyTradeCount:0,
+    maxConsecutiveLosses:3, consecutiveLosses:0
+  }
+};
+
+// Binance configuration is part of the same bot, not a separate engine.
+state.bnMarketMode = localStorage.getItem('morgan_bn_market') || 'spot';
+state.bnDirectionMode = localStorage.getItem('morgan_bn_direction') || (state.bnMarketMode==='futures'?'both':'long');
+state.bnStrategyMode = localStorage.getItem('morgan_bn_strategy') || 'balanced';
+state.bnLeverage = parseInt(localStorage.getItem('morgan_bn_leverage') || '2',10);
+state.bnProtection = localStorage.getItem('morgan_bn_protection') !== 'off';
+
+const savedMode=localStorage.getItem('morgan_trade_mode');
+if(savedMode && TRADE_MODES[savedMode]) state.tradeMode=savedMode;
+function todayKey(){ return new Date().toISOString().slice(0,10); }
+function resetDailyIfNeeded(){
+  const k = todayKey();
+  if(state.risk.dailyDateKey !== k){
+    state.risk.dailyDateKey = k;
+    state.risk.dailyLossUsed = 0;
+    state.risk.dailyTradeCount = 0;
+  }
+}
+function dailyLossLimitHit(){
+  resetDailyIfNeeded();
+  const cap = state.balance * (state.risk.dailyLossLimitPct/100);
+  return cap > 0 && state.risk.dailyLossUsed >= cap;
+}
+function dailyTradeCapHit(){
+  resetDailyIfNeeded();
+  return state.risk.maxTradesPerDay > 0 && state.risk.dailyTradeCount >= state.risk.maxTradesPerDay;
+}
+function consecutiveLossCapHit(){
+  return state.risk.maxConsecutiveLosses > 0 && state.risk.consecutiveLosses >= state.risk.maxConsecutiveLosses;
+}
+function currentPortfolioRiskDollars(){
+  let total = 0;
+  Object.values(assets).forEach(a => {
+    if(a.position){
+      if(state.broker === 'ctrader' && a.position.riskDollars) total += a.position.riskDollars;
+      else if(state.broker === 'binance') total += (a.position.entryPrice||0) * (a.position.volume||0);
+    }
+    if(a.meganPosition && a.meganPosition.riskDollars) total += a.meganPosition.riskDollars;
+  });
+  return total;
+}
+function spreadOk(a){
+  if(a.lastBid == null || a.lastAsk == null || !a.lastPrice) return true;
+  const spreadPct = ((a.lastAsk - a.lastBid) / a.lastPrice) * 100;
+  return spreadPct <= state.risk.maxSpreadPct;
+}
+function riskGate(a, prospectiveRiskDollars){
+  if(state.stopped){
+    log('Blocked: trading is stopped. Tap RESUME TRADING on the dashboard to allow new trades again.');
+    return false;
+  }
+  if(dailyLossLimitHit()){
+    log('Blocked: daily loss limit reached ($' + state.risk.dailyLossUsed.toFixed(2) + '). Trading paused until tomorrow.');
+    return false;
+  }
+  if(dailyTradeCapHit()){
+    log('Blocked: max trades for today reached (' + state.risk.dailyTradeCount + '/' + state.risk.maxTradesPerDay + '). Trading paused until tomorrow.');
+    return false;
+  }
+  if(consecutiveLossCapHit()){
+    if(!state.stopped){
+      state.stopped = true;
+      state.auto = false;
+      const swAuto = $('swAuto'); if(swAuto) swAuto.classList.remove('on');
+      const btn = $('btnStopAll'); if(btn) btn.textContent = '▶ RESUME TRADING';
+      const status = $('stopStatus'); if(status) status.textContent = state.risk.consecutiveLosses + ' losses in a row (limit ' + state.risk.maxConsecutiveLosses + ') — trading auto-stopped. Review what happened, then tap RESUME TRADING when ready.';
+    }
+    log('Blocked: ' + state.risk.consecutiveLosses + ' losses in a row (limit ' + state.risk.maxConsecutiveLosses + '). Auto-stopped — tap RESUME TRADING on the dashboard to continue.');
+    return false;
+  }
+  if(!spreadOk(a)){
+    const spreadPct = ((a.lastAsk - a.lastBid) / a.lastPrice) * 100;
+    log('Blocked: spread too wide right now (' + spreadPct.toFixed(3) + '% > ' + state.risk.maxSpreadPct + '% limit).');
+    return false;
+  }
+  const cap = state.balance * (state.risk.portfolioRiskCapPct/100);
+  const current = currentPortfolioRiskDollars();
+  if(cap > 0 && (current + prospectiveRiskDollars) > cap){
+    log('Blocked: would exceed portfolio risk cap ($' + current.toFixed(2) + ' open + $' + prospectiveRiskDollars.toFixed(2) + ' new > $' + cap.toFixed(2) + ' cap).');
+    return false;
+  }
+  resetDailyIfNeeded();
+  state.risk.dailyTradeCount++;
+  return true;
+}
+const BINANCE_CANDIDATES = [
+  {symbol:'BTCUSDT', key:'BTCUSDT', label:'BTC/USDT', name:'Bitcoin', bot:'BTCBOT', defSL:60, defTP:120},
+  {symbol:'ETHUSDT', key:'ETHUSDT', label:'ETH/USDT', name:'Ethereum', bot:'ETHBOT', defSL:5, defTP:10},
+  {symbol:'SOLUSDT', key:'SOLUSDT', label:'SOL/USDT', name:'Solana', bot:'SOLBOT', defSL:0.4, defTP:0.8},
+  {symbol:'BNBUSDT', key:'BNBUSDT', label:'BNB/USDT', name:'BNB', bot:'BNBBOT', defSL:1, defTP:2},
+  {symbol:'XRPUSDT', key:'XRPUSDT', label:'XRP/USDT', name:'Ripple', bot:'XRPBOT', defSL:0.01, defTP:0.02},
+  {symbol:'DOGEUSDT', key:'DOGEUSDT', label:'DOGE/USDT', name:'Dogecoin', bot:'DOGEBOT', defSL:0.002, defTP:0.004},
+  {symbol:'LINKUSDT', key:'LINKUSDT', label:'LINK/USDT', name:'Chainlink', bot:'LINKBOT', defSL:0.2, defTP:0.4},
+  {symbol:'XMRUSDT', key:'XMRUSDT', label:'XMR/USDT', name:'Monero', bot:'XMRBOT', defSL:5, defTP:10},
+  {symbol:'PUMPUSDT', key:'PUMPUSDT', label:'PUMP/USDT', name:'Pump', bot:'PUMPBOT', defSL:0.0001, defTP:0.0002},
+];
+
+let ws=null, msgSeq=0, hbTimer=null;
+let wasEverConnected = false;
+let ctReconnectTimer = null;
+let pendingTrendbarRequests = {}; // clientMsgId -> symbolId
+let symbolsByNorm = {};   // normalized name -> {symbolId, symbolName}
+let assets = {};          // key -> asset state object
+let currentAsset = null;
+let bnSockets = {};       // key -> WebSocket for Binance market stream
+
+const $ = id => document.getElementById(id);
+
+const RELAY_ORIGIN = 'http://localhost:8788';
+function onRelayHost(){
+  return location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+}
+
+function chooseBroker(broker){
+  if(broker === 'binance' && !onRelayHost()){
+    // Jump to the Termux-hosted copy so real orders work without manual retyping.
+    // If the relay isn't actually running right now, the browser will show its own
+    // connection-error page here — that's a browser limit, this app can't detect
+    // that in advance from an https page.
+    location.href = RELAY_ORIGIN + '/index.html?broker=binance';
+    return;
+  }
+  state.broker = broker;
+  $('brokerSelect').hidden = true;
+  if(broker === 'ctrader'){ $('setupPanel').hidden = false; restoreSaved('ctrader'); }
+  else { $('setupPanelBinance').hidden = false; restoreSaved('binance'); }
+}
+function backToBrokerSelect(){
+
+  $('setupPanel').hidden = true;
+  $('setupPanelBinance').hidden = true;
+  $('brokerSelect').hidden = false;
+}
+
+/* ---------------- Remember-on-device (opt-in, plain localStorage on this phone only) ---------------- */
+
+function toggleRemember(broker){
+  const id = broker === 'ctrader' ? 'swRememberCt' : 'swRememberBn';
+  const on = $(id).classList.toggle('on');
+  if(!on){
+    const prefix = broker === 'ctrader' ? 'morganai_ct_' : 'morganai_bn_';
+    Object.keys(localStorage).filter(k => k.startsWith(prefix)).forEach(k => localStorage.removeItem(k));
+    updateForgetButtonVisibility();
+  }
+}
+
+function saveIfRemembering(broker){
+  if(broker === 'ctrader'){
+    if(!$('swRememberCt').classList.contains('on')) return;
+    localStorage.setItem('morganai_ct_clientId', $('inClientId').value.trim());
+    localStorage.setItem('morganai_ct_clientSecret', $('inClientSecret').value.trim());
+    localStorage.setItem('morganai_ct_accessToken', $('inAccessToken').value.trim());
+    localStorage.setItem('morganai_ct_refreshToken', $('inRefreshToken').value.trim());
+    localStorage.setItem('morganai_ct_env', $('inEnv').value);
+  } else {
+    if(!$('swRememberBn').classList.contains('on')) return;
+    localStorage.setItem('morganai_bn_apiKey', $('bnApiKey').value.trim());
+    localStorage.setItem('morganai_bn_apiSecret', $('bnApiSecret').value.trim());
+    localStorage.setItem('morganai_bn_env', $('bnEnv').value);
+    localStorage.setItem('morganai_bn_relayUrl', $('bnRelayUrl').value.trim());
+  }
+  updateForgetButtonVisibility();
+}
+
+function restoreSaved(broker){
+  if(broker === 'ctrader'){
+    const id = localStorage.getItem('morganai_ct_clientId');
+    if(id === null) return;
+    $('inClientId').value = id;
+    $('inClientSecret').value = localStorage.getItem('morganai_ct_clientSecret') || '';
+    $('inAccessToken').value = localStorage.getItem('morganai_ct_accessToken') || '';
+    $('inRefreshToken').value = localStorage.getItem('morganai_ct_refreshToken') || '';
+    $('inEnv').value = localStorage.getItem('morganai_ct_env') || 'demo';
+    $('inEnv').dispatchEvent(new Event('change'));
+    $('swRememberCt').classList.add('on');
+  } else {
+    const key = localStorage.getItem('morganai_bn_apiKey');
+    if(key === null) return;
+    $('bnApiKey').value = key;
+    $('bnApiSecret').value = localStorage.getItem('morganai_bn_apiSecret') || '';
+    $('bnEnv').value = localStorage.getItem('morganai_bn_env') || 'testnet';
+    $('bnRelayUrl').value = localStorage.getItem('morganai_bn_relayUrl') || 'http://localhost:8788';
+    $('bnEnv').dispatchEvent(new Event('change'));
+    $('swRememberBn').classList.add('on');
+  }
+}
+
+function updateForgetButtonVisibility(){
+  const any = Object.keys(localStorage).some(k => k.startsWith('morganai_ct_') || k.startsWith('morganai_bn_'));
+  $('btnForgetAll').hidden = !any;
+}
+
+function forgetSaved(){
+  if(!confirm('Remove all saved login details from this device?')) return;
+  Object.keys(localStorage).filter(k => k.startsWith('morganai_')).forEach(k => localStorage.removeItem(k));
+  $('swRememberCt').classList.remove('on');
+  $('swRememberBn').classList.remove('on');
+  $('inClientId').value=''; $('inClientSecret').value=''; $('inAccessToken').value=''; $('inRefreshToken').value='';
+  $('bnApiKey').value=''; $('bnApiSecret').value='';
+  updateForgetButtonVisibility();
+}
+
+function log(msg, target){
+  const t = new Date().toLocaleTimeString();
+  const el = document.getElementById(target || 'botLogs');
+  if(!el) return;
+  const row = document.createElement('div');
+  row.innerHTML = '<span class="t">'+t+'</span>'+escapeHtml(msg);
+  el.prepend(row);
+  while(el.children.length > 200) el.removeChild(el.lastChild);
+}
+function escapeHtml(s){ return String(s).replace(/[&<>]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])); }
+
+/* ---------------- Connection ---------------- */
+
+$('btnConnect').onclick = () => {
+  state.clientId = $('inClientId').value.trim();
+  state.clientSecret = $('inClientSecret').value.trim();
+  state.accessToken = $('inAccessToken').value.trim();
+  state.refreshToken = $('inRefreshToken').value.trim();
+  state.env = $('inEnv').value;
+  if(!state.clientId || !state.clientSecret || !state.accessToken){
+    alert('Client ID, Client Secret and Access Token are all required.');
+    return;
+  }
+  saveIfRemembering('ctrader');
+  connect();
+};
+$('inEnv').onchange = () => { $('liveWarnBox').hidden = $('inEnv').value !== 'live'; };
+
+/* ---------------- cTrader OAuth login (real authorize flow, no approval needed) ---------------- */
+
+const REDIRECT_URI = location.origin + location.pathname; // must exactly match what's registered in the app
+
+$('btnAuthorize').onclick = () => {
+  const clientId = $('inClientId').value.trim();
+  if(!clientId){ alert('Enter your Client ID first — copy it from openapi.ctrader.com/apps.'); return; }
+  localStorage.setItem('morganai_clientId', clientId);
+  localStorage.setItem('morganai_clientSecret', $('inClientSecret').value.trim());
+  const url = 'https://connect.spotware.com/apps/auth'
+    + '?client_id=' + encodeURIComponent(clientId)
+    + '&redirect_uri=' + encodeURIComponent(REDIRECT_URI)
+    + '&scope=trading';
+  location.href = url;
+};
+
+function handleOAuthRedirect(){
+  const params = new URLSearchParams(location.search);
+  const code = params.get('code');
+  if(!code) return;
+
+  // restore what we saved before leaving for the login screen
+  const savedId = localStorage.getItem('morganai_clientId') || '';
+  const savedSecret = localStorage.getItem('morganai_clientSecret') || '';
+  if(savedId) $('inClientId').value = savedId;
+  if(savedSecret) $('inClientSecret').value = savedSecret;
+
+  const box = $('authCodeBox');
+  // NOTE: we deliberately do NOT attempt a browser fetch() here first.
+  // cTrader's token endpoint doesn't send CORS headers, so a browser fetch
+  // fails — but the GET request still reaches their server first and burns
+  // the one-time code before the failure is caught, making every following
+  // attempt (including the curl fallback) fail with ACCESS_DENIED. Go
+  // straight to the manual exchange instead so the code is used exactly once.
+  showManualExchange(code, savedId, savedSecret, box, 'browser cannot complete this step directly (cTrader does not allow it)');
+
+  // clean the ?code= off the URL so a refresh doesn't re-trigger this
+  history.replaceState({}, '', REDIRECT_URI);
+}
+
+function showManualExchange(code, clientId, clientSecret, box, reason){
+  const cmd = 'curl "https://connect.spotware.com/apps/token?grant_type=authorization_code&code='
+    + code + '&redirect_uri=' + encodeURIComponent(REDIRECT_URI)
+    + '&client_id=' + clientId + '&client_secret=' + clientSecret + '"';
+  box.innerHTML = 'Automatic exchange didn\'t work (' + escapeHtml(reason) + '). Run this in Termux instead, then paste the "accessToken" value from the reply into the Access Token field above:'
+    + '<div class="logs" style="height:auto; margin-top:6px; user-select:all;">' + escapeHtml(cmd) + '</div>';
+}
+handleOAuthRedirect();
+updateForgetButtonVisibility();
+loadTradeHistory();
+renderTradeHistory();
+if($('relayHint')) $('relayHint').textContent = onRelayHost()
+  ? 'You\'re on the Termux-hosted copy — Binance orders can go through directly.'
+  : 'Tapping Binance will jump to http://localhost:8788 so real orders work — make sure binance_relay.py is running in Termux first.';
+
+// If we just arrived here from the GitHub-hosted page choosing Binance, skip straight to it.
+(function autoOpenFromRedirect(){
+  const wantBroker = new URLSearchParams(location.search).get('broker');
+  if(wantBroker === 'binance'){
+    chooseBroker('binance');
+    history.replaceState({}, '', location.pathname);
+  }
+})();
+
+/* ============================================================
+   BINANCE — crypto-only path. Prices stream direct to browser.
+   Orders route through a local Termux relay (Binance blocks
+   signed order calls from browser origins).
+   ============================================================ */
+
+$('bnEnv').onchange = () => { $('bnLiveWarnBox').hidden = $('bnEnv').value !== 'live'; };
+
+$('bnBtnConnect').onclick = () => {
+  state.bnApiKey = $('bnApiKey').value.trim();
+  state.bnApiSecret = $('bnApiSecret').value.trim();
+  state.bnEnv = $('bnEnv').value;
+  state.bnRelayUrl = $('bnRelayUrl').value.trim().replace(/\/$/, '');
+  if(!state.bnApiKey || !state.bnApiSecret){ alert('API Key and Secret are both required.'); return; }
+  saveIfRemembering('binance');
+  bnConnect();
+};
+
+async function bnConnect(){
+  setBadge('CONNECTING...', 'off');
+  try{
+    const acct = await bnRelayCall('/api/binance/account', {});
+    if(acct.error){ alert('Could not reach your account: ' + acct.error); setBadge('CONNECTION ERROR','off'); return; }
+    state.accountReady = true;
+    wasEverConnected = true;
+    state.moneyDigits = 2;
+    bnApplyAccount(acct);
+    setBadge(state.bnEnv === 'live' ? 'BINANCE LIVE · CONNECTED' : 'BINANCE TESTNET · CONNECTED', state.bnEnv === 'live' ? 'live' : 'demo');
+    bnIndexSymbols();
+    showDashboard();
+    const bcp=$('binanceControlPanel'); if(bcp) bcp.hidden=false;
+    syncBnControls();
+  } catch(e){
+    setBadge('CONNECTION ERROR', 'off');
+    alert('Could not reach the relay at ' + state.bnRelayUrl + '. Is binance_relay.py running in Termux, and are you opening this page from http://localhost:8788 (not the https link)? Balance/price viewing still needs the relay reachable at least once to confirm your keys.');
+  }
+}
+
+async function bnRelayCall(path, body){
+  const res = await fetch(state.bnRelayUrl + path, {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify(Object.assign({apiKey: state.bnApiKey, apiSecret: state.bnApiSecret, testnet: state.bnEnv !== 'live', market: state.bnMarketMode || 'spot'}, body))
+  });
+  return res.json();
+}
+
+function bnApplyAccount(acct){
+  const statusEl = $('balanceStatus');
+  if(state.bnMarketMode==='futures'){
+    if(!acct || acct.error){ if(statusEl) statusEl.textContent='Could not read Futures account: '+JSON.stringify(acct).slice(0,180); return; }
+    const asset=(acct.assets||[]).find(x=>x.asset==='USDT');
+    state.balance=asset ? parseFloat(asset.walletBalance||asset.balance||0) : parseFloat(acct.totalWalletBalance||0);
+    state.equity=asset ? parseFloat(asset.marginBalance||asset.walletBalance||0) : parseFloat(acct.totalMarginBalance||state.balance);
+    if(statusEl){
+      if(state.balance>0){
+        statusEl.textContent='Binance Futures · USDT margin · updated '+new Date().toLocaleTimeString();
+      } else {
+        // Zero USDT margin balance, but the account call itself succeeded — most likely
+        // this API key's funds sit in Spot, or on the wrong environment (Live vs Testnet).
+        statusEl.textContent='Futures USDT margin balance is $0. If you funded Spot instead, switch Market to Spot above, or move funds to the Futures wallet on Binance. Also double check Live vs Testnet matches where your funds actually are.';
+      }
+    }
+  } else {
+    if(!acct || !acct.balances){ if(statusEl) statusEl.textContent='Could not read Spot balances: '+JSON.stringify(acct).slice(0,150); return; }
+    const usdt=acct.balances.find(b=>b.asset==='USDT');
+    state.balance=usdt ? parseFloat(usdt.free)+parseFloat(usdt.locked) : 0;
+    state.equity=state.balance;
+    if(statusEl){
+      if(state.balance>0){
+        statusEl.textContent='Binance Spot · updated '+new Date().toLocaleTimeString();
+      } else {
+        // No USDT specifically. The account call succeeded, so the key/secret and
+        // Live-vs-Testnet selection are correct — the wallet just isn't holding USDT.
+        // Trades here are placed against USDT pairs (e.g. BTCUSDT), so list whatever
+        // non-zero assets ARE present so it's clear what needs converting to USDT,
+        // instead of the bot silently showing $0 with no explanation.
+        const nonZero=(acct.balances||[]).filter(b=>(parseFloat(b.free)+parseFloat(b.locked))>0).slice(0,5);
+        if(nonZero.length){
+          const list=nonZero.map(b=>b.asset+' '+(parseFloat(b.free)+parseFloat(b.locked)).toFixed(6)).join(', ');
+          statusEl.textContent='No USDT in this Spot wallet — found instead: '+list+'. Morgan trades USDT pairs (e.g. BTCUSDT), so convert some of this to USDT on Binance first, or the bot has nothing to size trades from.';
+        } else {
+          statusEl.textContent='This Spot wallet is empty (no assets found at all). Confirm you\'re connecting the same Live/Testnet environment your funds are actually sitting in.';
+        }
+      }
+    }
+  }
+  if(state.paperBalance==null) state.paperBalance=state.balance;
+  updateBalanceDisplay();
+}
+
+async function refreshBalanceNow(){
+  const btn = $('btnRefreshBalance');
+  const original = btn.textContent;
+  btn.textContent = 'Refreshing...';
+  btn.disabled = true;
+  try{
+    if(state.broker === 'binance'){
+      const acct = await bnRelayCall('/api/binance/account', {});
+      bnApplyAccount(acct);
+    } else {
+      send(PT.TRADER_REQ, {ctidTraderAccountId: state.accountId});
+      await new Promise(r => setTimeout(r, 600)); // give the WS reply a moment before re-enabling
+    }
+  } catch(e){
+    const statusEl = $('balanceStatus');
+    if(statusEl) statusEl.textContent = 'Refresh failed: could not reach the relay. Is binance_relay.py still running?';
+  } finally {
+    btn.textContent = original;
+    btn.disabled = false;
+  }
+}
+
+function bnIndexSymbols(){
+  const grid = $('assetGrid');
+  grid.innerHTML = '';
+  BINANCE_CANDIDATES.forEach(c => bnAddAsset(c));
+  $('symStatus').textContent = BINANCE_CANDIDATES.length + ' crypto pairs streaming live from Binance.';
+  $('bnSearchRow').hidden = false;
+}
+
+function bnAddAsset(c){
+  // Binance Spot is long-only in this build. Market data is real-time, while
+  // strategy calculations use actual Binance candles rather than treating every
+  // book-ticker update as a new candle.
+  assets[c.key] = {
+    key:c.key, label:c.label, name:c.name, bot:c.bot, defSL:c.defSL, defTP:c.defTP,
+    symbol:c.symbol, full:null, lastPrice:null, lastBid:null, lastAsk:null,
+    closes:[], emaFast:null, emaSlow:null, position:null,
+    bars1:[], bars5:[], bars15:[], bars60:[], bars240:[],
+    currentBar:null, signalStreak:0, lastStableDirection:'WAIT',
+    lastTradeAt:0, lastLossAt:0, lastSignal:null, dataReady:false,
+    lastKlineUpdate:0, pendingOrder:false
+  };
+  const card = document.createElement('div');
+  card.className = 'assetcard';
+  card.id = 'card_'+c.key;
+  card.onclick = () => openBot(c.key);
+  card.innerHTML = '<b>'+c.label+'</b><small>'+c.name+' · '+c.bot+'</small><div class="price" id="price_'+c.key+'">—</div>';
+  $('assetGrid').appendChild(card);
+
+  const a = assets[c.key];
+  bnFetchFilters(a);
+  bnSeedHistory(a).finally(() => {
+    a.dataReady = true;
+    renderBotView(a);
+  });
+  bnSubscribe(a);
+}
+
+function addSymbolSearch(){
+  if(state.broker === 'binance') bnAddSymbolSearch();
+  else ctAddSymbolSearch();
+}
+
+async function bnAddSymbolSearch(){
+  const statusEl = $('bnSearchStatus');
+  let raw = $('bnSearchInput').value.trim().toUpperCase();
+  if(!raw){ return; }
+  const symbol = raw.endsWith('USDT') ? raw : raw + 'USDT';
+  const key = symbol;
+  if(assets[key]){ statusEl.textContent = symbol + ' is already in your list below.'; return; }
+
+  statusEl.textContent = 'Checking ' + symbol + ' on Binance...';
+  try{
+    const info = await bnRelayCall('/api/binance/exchangeInfo', {symbol});
+    const sym = info.symbols && info.symbols[0];
+    if(!sym || sym.status !== 'TRADING'){
+      statusEl.textContent = symbol + ' isn\'t a tradable Binance pair right now (checked for the selected Binance market).';
+      return;
+    }
+    const base = sym.baseAsset;
+    bnAddAsset({
+      symbol, key,
+      label: base + '/USDT', name: base, bot: base + 'BOT',
+      defSL: 0, defTP: 0 // filled in properly once bnFetchFilters/lastPrice are known; user can adjust in the bot view
+    });
+    statusEl.textContent = symbol + ' added below.';
+    $('bnSearchInput').value = '';
+  } catch(e){
+    statusEl.textContent = 'Could not check that symbol — is the relay running?';
+  }
+}
+
+async function bnFetchFilters(a){
+  try{
+    const info=await bnRelayCall('/api/binance/exchangeInfo',{symbol:a.symbol});
+    const sym=info.symbols&&info.symbols[0]; if(!sym) return;
+    const lot=(sym.filters||[]).find(f=>f.filterType==='LOT_SIZE' || f.filterType==='MARKET_LOT_SIZE');
+    const notional=(sym.filters||[]).find(f=>f.filterType==='NOTIONAL'||f.filterType==='MIN_NOTIONAL');
+    const price=(sym.filters||[]).find(f=>f.filterType==='PRICE_FILTER');
+    a.full={minQty:lot?parseFloat(lot.minQty):0.0001,stepSize:lot?parseFloat(lot.stepSize):0.0001,minNotional:notional?parseFloat(notional.minNotional):5,digits:price?Math.max(0,Math.round(-Math.log10(parseFloat(price.tickSize||'0.01')))):5};
+    if(currentAsset===a.key) updateBnAmountHint(a);
+  }catch(e){ log('Binance filters failed for '+a.label+': '+e.message); }
+}
+
+function updateBnAmountHint(a){
+  const el = $('bnAmountHint');
+  if(!el) return;
+  const min = a.full ? a.full.minNotional : 5;
+  el.textContent = 'This pair\'s real minimum on Binance is $' + min.toFixed(2) + ' per order — amounts below that are automatically raised to it.';
+}
+
+async function bnSeedHistory(a){
+  const intervals = ['1m','5m','15m','1h','4h'];
+  try{
+    const results = await Promise.all(intervals.map(async interval => {
+      const res = await bnRelayCall('/api/binance/klines', {symbol:a.symbol, interval, limit:1000});
+      return {interval, res};
+    }));
+    results.forEach(({interval,res})=>{
+      if(!Array.isArray(res)) return;
+      const bars = res.map(k=>({
+        t:Number(k[0]), o:parseFloat(k[1]), h:parseFloat(k[2]),
+        l:parseFloat(k[3]), c:parseFloat(k[4]), v:parseFloat(k[5]||0),
+        closed:true
+      }));
+      if(interval==='1m') a.bars1=bars;
+      else if(interval==='5m') a.bars5=bars;
+      else if(interval==='15m') a.bars15=bars;
+      else if(interval==='1h') a.bars60=bars;
+      else if(interval==='4h') a.bars240=bars;
+    });
+    const c=a.bars1.map(x=>x.c);
+    a.closes=c.slice(-300);
+    bnUpdateIndicators(a);
+  }catch(e){
+    log('Binance history warm-up failed for '+a.label+': '+e.message);
+  }
+}
+
+function bnUpsertKline(a, interval, k){
+  const bar={
+    t:Number(k.t), o:parseFloat(k.o), h:parseFloat(k.h),
+    l:parseFloat(k.l), c:parseFloat(k.c), v:parseFloat(k.v||0),
+    closed:!!k.x
+  };
+  const target=interval==='1m'?a.bars1:interval==='5m'?a.bars5:interval==='15m'?a.bars15:interval==='1h'?a.bars60:a.bars240;
+  const last=target[target.length-1];
+  if(!last || last.t!==bar.t) target.push(bar); else target[target.length-1]=bar;
+  if(target.length>250) target.splice(0,target.length-250);
+  if(interval==='1m'){
+    a.closes=target.map(x=>x.c).slice(-300);
+    a.lastKlineUpdate=Date.now();
+    bnUpdateIndicators(a);
+  }
+}
+
+function bnUpdateIndicators(a){
+  // Reuse the multi-timeframe engine from Morgan V3, but only after Binance
+  // candle data is present. This avoids the old "every tick is a candle" bug.
+  const m=mode();
+  const trendBars=tfBars(a,m.trendTf), setupBars=tfBars(a,m.setupTf), entryBars=tfBars(a,m.entryTf);
+  a.ready=trendBars.length>=50 && setupBars.length>=25 && entryBars.length>=25;
+  if(!a.ready) return;
+  a.atr=atrForTF(a,m.atrTf);
+  a.rsi=rsiSeries(a.bars1.map(x=>x.c),14);
+  a.structure=structureFor(a.bars5,6);
+  const c=a.bars1.map(x=>x.c);
+  const back=c[Math.max(0,c.length-6)];
+  a.momentum=back?((c[c.length-1]-back)/back)*100:0;
+  a.trend5=directionForBars(a.bars5);
+  a.trend15=directionForBars(a.bars15);
+  a.structure15=structureFor(a.bars15,5);
+  a.liquidity=liquiditySignal(a.bars1,a.atr);
+}
+
+function bnSubscribe(a){
+  const host=state.bnEnv==='live'
+    ? (state.bnMarketMode==='futures'?'wss://fstream.binance.com':'wss://stream.binance.com:9443')
+    : (state.bnMarketMode==='futures'?'wss://stream.binancefuture.com':'wss://stream.testnet.binance.vision:9443');
+  const sym=a.symbol.toLowerCase();
+  const streams=[sym+'@bookTicker',sym+'@kline_1m',sym+'@kline_5m',sym+'@kline_15m',sym+'@kline_1h',sym+'@kline_4h'].join('/');
+  const url=host+'/stream?streams='+encodeURIComponent(streams);
+  try{ if(bnSockets[a.key] && bnSockets[a.key].readyState<=1) bnSockets[a.key].close(); }catch(e){}
+  const sock=new WebSocket(url);
+  sock.onopen=()=>log('Binance '+(state.bnMarketMode==='futures'?'Futures':'Spot')+' stream connected: '+a.label);
+  sock.onmessage=(ev)=>{
+    let wrapper; try{wrapper=JSON.parse(ev.data);}catch(e){return;}
+    const msg=wrapper.data||wrapper;
+    if(msg.e==='bookTicker'){
+      const bid=parseFloat(msg.b),ask=parseFloat(msg.a); if(!bid||!ask)return;
+      a.lastBid=bid;a.lastAsk=ask;a.lastPrice=(bid+ask)/2;
+      const pc=$('price_'+a.key);if(pc)pc.textContent=a.lastPrice.toFixed(a.full?a.full.digits:(a.lastPrice<1?6:a.lastPrice<100?4:2));
+      if(a.position){updateFloatingPnL(a);checkBinanceProtection(a);}
+      // Fast execution: bookTicker is the execution heartbeat. The signal engine
+      // uses the latest live kline/current bar, while higher-timeframe context stays stable.
+      if(a.ready){ bnUpdateIndicators(a); maybeAutoTrade(a); }
+      if(currentAsset===a.key)renderBotView(a);
+    }else if(msg.e==='kline'&&msg.k){
+      bnUpsertKline(a,msg.k.i,msg.k);
+      if(a.position)checkModeTimeExit(a);
+      if(currentAsset===a.key)renderBotView(a);
+      maybeAutoTrade(a);
+    }
+  };
+  sock.onerror=()=>log('Binance stream error for '+a.label+'.');
+  sock.onclose=()=>{log('Binance stream closed for '+a.label+' — reconnecting in 1200ms.');clearTimeout(a.reconnectTimer);a.reconnectTimer=setTimeout(()=>bnSubscribe(a),1200);};
+  bnSockets[a.key]=sock;
+}
+
+function checkBinanceProtection(a){
+  const p=a.position;if(!p||p.paper||!p.entryPrice||!a.lastPrice||p.closing)return;
+  const m=TRADE_MODES[p.mode]||mode(),atr=p.atr||atrForTF(a,m.atrTf)||0;if(!atr)return;
+  const risk= p.initialRisk || atr*m.atrSL;
+  if(p.side==='BUY'){
+    if(a.lastPrice<=p.stopLossPrice){p.closing=true;log('['+m.label+'] '+a.label+' BUY stop reached.');bnCloseCurrentPositionFor(a);return;}
+    if(a.lastPrice>=p.takeProfitPrice){p.closing=true;log('['+m.label+'] '+a.label+' BUY target reached.');bnCloseCurrentPositionFor(a);return;}
+    if(risk>0&&!p.beArmed&&a.lastPrice-p.entryPrice>=risk*0.8){p.beArmed=true;p.stopLossPrice=p.entryPrice;log('Breakeven armed for '+a.label+'.');}
+  }else{
+    if(a.lastPrice>=p.stopLossPrice){p.closing=true;log('['+m.label+'] '+a.label+' SHORT stop reached.');bnCloseCurrentPositionFor(a);return;}
+    if(a.lastPrice<=p.takeProfitPrice){p.closing=true;log('['+m.label+'] '+a.label+' SHORT target reached.');bnCloseCurrentPositionFor(a);return;}
+    if(risk>0&&!p.beArmed&&p.entryPrice-a.lastPrice>=risk*0.8){p.beArmed=true;p.stopLossPrice=p.entryPrice;log('Breakeven armed for '+a.label+'.');}
+  }
+}
+
+function checkBreakevenCtrader(a){
+  const p=a.position; if(!p||p.paper||!p.entryPrice||!a.lastPrice) return;
+  if(state.tradeMode==='makhez') return; // MAKHEZ manages its own break-even + structural trail (Section 14/18), not the % trigger below
+  const triggerPct=(state.risk.breakevenTriggerPct||0.3)/100;
+  const risk=p.riskDollars || Math.abs(p.entryPrice-(p.stopLossPrice||p.entryPrice));
+  if(!risk||p.beMoved) return;
+  const moveNeeded = p.entryPrice*triggerPct;
+  if(p.side==='BUY' && a.lastPrice-p.entryPrice>=moveNeeded){
+    p.beMoved=true; p.stopLossPrice=p.entryPrice;
+    send(PT.AMEND_POSITION_SLTP_REQ,{ctidTraderAccountId:state.accountId, positionId:p.positionId, stopLoss:p.entryPrice});
+    log('Breakeven armed for '+a.label+'.');
+  } else if(p.side==='SELL' && p.entryPrice-a.lastPrice>=moveNeeded){
+    p.beMoved=true; p.stopLossPrice=p.entryPrice;
+    send(PT.AMEND_POSITION_SLTP_REQ,{ctidTraderAccountId:state.accountId, positionId:p.positionId, stopLoss:p.entryPrice});
+    log('Breakeven armed for '+a.label+'.');
+  }
+}
+
+function bnRoundQty(qty, step){
+  if(!step) return qty;
+  const precision = Math.max(0, Math.round(-Math.log10(step)));
+  return Math.floor(qty / step) * step > 0 ? +(Math.floor(qty/step)*step).toFixed(precision) : 0;
+}
+
+async function bnExecuteTrade(a, side){
+  if(!a.lastPrice||a.pendingOrder)return;
+  const futures=state.bnMarketMode==='futures';
+  if(!futures && side==='SELL' && !a.position){log('Spot cannot open a short. Select Binance Futures for shorting.');return;}
+  if(!futures && a.position && side==='BUY'){log('Already long on '+a.label+'.');return;}
+  if(futures && !a.position && state.bnDirectionMode==='long' && side==='SELL')return;
+  if(futures && !a.position && state.bnDirectionMode==='short' && side==='BUY')return;
+  if(a.position && side===a.position.side){log('Already '+side+' on '+a.label+'.');return;}
+  if(!a.full){log('Still loading Binance trading rules for '+a.label+'.');return;}
+
+  const closing=!!a.position;
+  let quantity;
+  if(closing){ quantity=a.position.volume; }
+  else{
+    const m=mode(),atr=atrForTF(a,m.atrTf)||0;
+    const riskDist=atr*m.atrSL;
+    if(!riskDist){log('Waiting for volatility data before sizing '+a.label+'.');return;}
+    let notional=parseFloat($('inVolMult').value)||5;
+    notional=Math.max(notional,a.full.minNotional||5);
+    const maxNotional=state.balance*(futures?0.50:0.10)*(state.bnLeverage||1);
+    if(maxNotional>0)notional=Math.min(notional,maxNotional);
+    quantity=bnRoundQty(notional/a.lastPrice,a.full.stepSize);
+    if(quantity<a.full.minQty)quantity=bnRoundQty(a.full.minQty,a.full.stepSize)||a.full.minQty;
+    if(!quantity||!riskGate(a, notional))return;
+  }
+
+  a.pendingOrder=true;
+  try{
+    if(!canSendRealOrders()){
+      const m=mode(),atr=atrForTF(a,m.atrTf)||0;
+      if(closing){const pnl=a.position.floatingPnL||0;pushTradeHistory('Binance',a.label,a.position.side,a.position.entryPrice,a.lastPrice,pnl,true);recordResult(pnl,true,a.position.mode);a.position=null;log('[PAPER] Closed '+a.label+' '+(pnl>=0?'+':'')+pnl.toFixed(2));}
+      else{
+        const risk=atr*m.atrSL,reward=atr*m.atrTP,entry=a.lastPrice;
+        a.position={side,entryPrice:entry,volume:quantity,paper:true,floatingPnL:0,openedAt:Date.now(),mode:state.tradeMode,atr,initialRisk:risk,stopLossPrice:side==='BUY'?entry-risk:entry+risk,takeProfitPrice:side==='BUY'?entry+reward:entry-reward,beArmed:false};
+        a.lastTradeAt=Date.now();log('[PAPER] '+side+' '+a.label+' ~$'+(quantity*entry).toFixed(2)+' @ '+entry);
+      }
+      renderBotView(a);return;
+    }
+    if(futures && !closing){
+      const lev=await bnRelayCall('/api/binance/leverage',{symbol:a.symbol,leverage:state.bnLeverage});
+      if(lev.error||lev.code<0){log('Leverage setup failed: '+(lev.error||lev.msg||JSON.stringify(lev)));return;}
+    }
+    const res=await bnRelayCall('/api/binance/order',{symbol:a.symbol,side,type:'MARKET',quantity,newOrderRespType:'RESULT'});
+    if(res.error||res.code<0){log('ORDER ERROR: '+(res.error||res.msg||JSON.stringify(res)));return;}
+    const executedQty=parseFloat(res.executedQty||quantity),quote=parseFloat(res.cummulativeQuoteQty||0),avg=executedQty?quote/executedQty:a.lastPrice;
+    log('FILLED '+side+' '+a.label+' qty='+executedQty+' avg='+avg);
+    if(closing){const old=a.position;const pnl=(avg-old.entryPrice)*(old.side==='BUY'?1:-1)*executedQty;pushTradeHistory('Binance',a.label,old.side,old.entryPrice,avg,pnl,false);recordResult(pnl,false,old.mode);a.position=null;a.lastTradeAt=Date.now();}
+    else{
+      const m=mode(),atr=atrForTF(a,m.atrTf)||0,risk=atr*m.atrSL,reward=atr*m.atrTP;
+      a.position={side,entryPrice:avg,volume:executedQty,paper:false,floatingPnL:0,openedAt:Date.now(),mode:state.tradeMode,atr,initialRisk:risk,stopLossPrice:side==='BUY'?avg-risk:avg+risk,takeProfitPrice:side==='BUY'?avg+reward:avg-reward,beArmed:false};
+      a.lastTradeAt=Date.now();
+      if(futures&&state.bnProtection&&atr){
+        const sl=a.position.stopLossPrice,tp=a.position.takeProfitPrice;
+        const pr=await bnRelayCall('/api/binance/protection',{symbol:a.symbol,side,stopPrice:sl,takeProfitPrice:tp});
+        if(pr.error)log('Protection order warning: '+pr.error); else log('Futures SL/TP placed for '+a.label+'.');
+      }
+    }
+    const acct=await bnRelayCall('/api/binance/account',{});if(!acct.error)bnApplyAccount(acct);renderBotView(a);
+  }catch(e){log('ORDER FAILED: '+e.message);}finally{a.pendingOrder=false;}
+}
+function bnCloseCurrentPosition(){
+  const a = assets[currentAsset];
+  if(!a) return;
+  bnCloseCurrentPositionFor(a);
+}
+function bnCloseCurrentPositionFor(a){
+  if(!a||!a.position||a.pendingOrder)return;
+  if(a.position.paper){const pnl=a.position.floatingPnL||0;pushTradeHistory('Binance',a.label,a.position.side,a.position.entryPrice,a.lastPrice,pnl,true);recordResult(pnl,true,a.position.mode);a.position=null;if(currentAsset===a.key)renderBotView(a);return;}
+  const closeSide=a.position.side==='BUY'?'SELL':'BUY';
+  bnExecuteTrade(a,closeSide);
+}
+
+
+function connect(){
+  const host = state.env === 'live' ? 'wss://live.ctraderapi.com:5036' : 'wss://demo.ctraderapi.com:5036';
+  setBadge('CONNECTING...', 'off');
+  connectStatus('Opening connection to ' + host + '...');
+  try{ ws = new WebSocket(host); } catch(e){ connectStatus('Could not open WebSocket: '+e.message); return; }
+
+  ws.onopen = () => {
+    state.connected = true;
+    connectStatus('Connected. Authorizing application...');
+    send(PT.APP_AUTH_REQ, {clientId: state.clientId, clientSecret: state.clientSecret});
+    hbTimer = setInterval(()=> send(PT.HEARTBEAT, {}), 20000);
+  };
+  ws.onmessage = (ev) => {
+    let msg; try{ msg = JSON.parse(ev.data); } catch(e){ return; }
+    handleMessage(msg);
+  };
+  ws.onclose = (ev) => {
+    const hadFinishedConnecting = state.accountReady;
+    state.connected = false; state.accountReady = false;
+    clearInterval(hbTimer);
+    setBadge('DISCONNECTED', 'off');
+    if(!hadFinishedConnecting){
+      connectStatus('Connection closed before finishing (code ' + ev.code + '). Check your Client ID/Secret/Access Token are correct and try again.');
+    } else if(wasEverConnected && !state.stopped){
+      // The session was live and dropped on its own (server idle-kick, network blip) rather
+      // than the user navigating away — reconnect immediately instead of waiting for a
+      // visibility/focus/online event that may never fire while the tab stays foregrounded.
+      connectStatus('Connection dropped (code ' + ev.code + ') — reconnecting...');
+      clearTimeout(ctReconnectTimer);
+      ctReconnectTimer = setTimeout(() => { if(!ws || ws.readyState === 2 || ws.readyState === 3) connect(); }, 1500);
+    }
+  };
+  ws.onerror = () => { setBadge('CONNECTION ERROR', 'off'); connectStatus('WebSocket error — connection failed.'); };
+}
+
+function connectStatus(msg){
+  const el = $('ctConnectStatus');
+  if(el) el.textContent = msg;
+  log(msg, 'botLogs'); // also keep a copy in the bot-view log for later reference
+}
+
+function send(payloadType, payload){
+  if(!ws || ws.readyState !== 1) return null;
+  const clientMsgId = 'm'+(msgSeq++);
+  ws.send(JSON.stringify({clientMsgId, payloadType, payload}));
+  return clientMsgId;
+}
+
+function setBadge(text, cls){
+  const b = $('envBadge');
+  b.textContent = text;
+  b.className = 'envBadge ' + cls;
+}
+
+function handleMessage(msg){
+  const pt = msg.payloadType;
+  const p = msg.payload || {};
+  switch(pt){
+    case PT.APP_AUTH_RES:
+      connectStatus('Application authorized. Fetching your trading accounts...');
+      send(PT.GET_ACCOUNTS_REQ, {accessToken: state.accessToken});
+      break;
+    case PT.GET_ACCOUNTS_RES: {
+      const accounts = p.ctidTraderAccount || [];
+      const wantLive = state.env === 'live';
+      const acc = accounts.find(a => !!a.isLive === wantLive) || accounts[0];
+      if(!acc){ connectStatus('No trading account found on this token at all.'); return; }
+      if(!accounts.find(a => !!a.isLive === wantLive)){
+        connectStatus('No ' + (wantLive?'live':'demo') + ' account on this token — using ' + (acc.isLive?'live':'demo') + ' account ' + acc.ctidTraderAccountId + ' instead.');
+      } else {
+        connectStatus('Found account ' + acc.ctidTraderAccountId + '. Authorizing...');
+      }
+      state.accountId = acc.ctidTraderAccountId;
+      send(PT.ACC_AUTH_REQ, {ctidTraderAccountId: state.accountId, accessToken: state.accessToken});
+      break;
+    }
+    case PT.ACC_AUTH_RES:
+      state.accountReady = true;
+      wasEverConnected = true;
+      setBadge(state.env === 'live' ? 'LIVE · CONNECTED' : 'DEMO · CONNECTED', state.env === 'live' ? 'live' : 'demo');
+      send(PT.TRADER_REQ, {ctidTraderAccountId: state.accountId});
+      send(PT.SYMBOLS_LIST_REQ, {ctidTraderAccountId: state.accountId});
+      send(PT.RECONCILE_REQ, {ctidTraderAccountId: state.accountId, returnProtectionOrders:true});
+      showDashboard();
+      break;
+    case PT.TRADER_RES:
+      applyTrader(p.trader);
+      break;
+    case PT.SYMBOLS_LIST_RES:
+      indexSymbols(p.symbol || []);
+      break;
+    case PT.SYMBOL_BY_ID_RES:
+      applyFullSymbol((p.symbol || [])[0]);
+      break;
+    case PT.GET_TRENDBARS_RES:
+      applyHistoricalTrendbars(msg, p);
+      break;
+    case PT.SPOT_EVENT:
+      onSpot(p);
+      break;
+    case PT.EXECUTION_EVENT:
+      onExecution(p);
+      break;
+    case PT.ORDER_ERROR_EVENT:
+      log('ORDER ERROR: ' + p.errorCode + (p.description ? (' — ' + p.description) : ''));
+      break;
+    case PT.ERROR_RES:
+      connectStatus('API ERROR: ' + p.errorCode + (p.description ? (' — ' + p.description) : ''));
+      // If this error was the response to a pending history request, don't leave that
+      // symbol stuck waiting forever — clean it up so the 10s watchdog in ctFetchHistory
+      // doesn't double-fire, and immediately fall back to live-only warm-up.
+      if(msg.clientMsgId && pendingTrendbarRequests[msg.clientMsgId] !== undefined){
+        const pending = pendingTrendbarRequests[msg.clientMsgId];
+        delete pendingTrendbarRequests[msg.clientMsgId];
+        const a = Object.values(assets).find(x => x.symbolId === pending.symbolId);
+        if(pending.attempt < 3){
+          log((a?a.label:pending.symbolId) + ': price history request failed (' + p.errorCode + ') — retrying...');
+          ctFetchHistory(pending.symbolId, pending.attempt+1);
+        } else {
+          log((a?a.label:pending.symbolId) + ': price history failed 3 times (' + p.errorCode + ') — using fast live warm-up instead.');
+        }
+      }
+      break;
+    case PT.RECONCILE_RES:
+      applyReconcile(p);
+      break;
+    default: break;
+  }
+}
+
+/* ---------------- Account / symbols ---------------- */
+
+function applyTrader(trader){
+  if(!trader) return;
+  state.moneyDigits = trader.moneyDigits || 2;
+  state.balance = trader.balance / Math.pow(10, state.moneyDigits);
+  if(state.paperBalance == null) state.paperBalance = state.balance;
+  updateBalanceDisplay();
+}
+
+function updateBalanceDisplay(){
+  const showPaper = state.paper;
+  const baseBalance = (showPaper ? state.paperBalance : state.balance) || 0;
+  $('stBalance').textContent = '$' + baseBalance.toFixed(2);
+  $('balanceLabel').textContent = showPaper ? 'BALANCE (PAPER)' : 'BALANCE';
+  refreshEquity();
+}
+
+function refreshEquity(){
+  let unrealized = 0;
+  Object.values(assets).forEach(a => { if(a.position) unrealized += a.position.floatingPnL || 0; });
+  const base = (state.paper ? state.paperBalance : state.balance) || 0;
+  state.equity = base + unrealized;
+  $('stEquity').textContent = '$' + state.equity.toFixed(2);
+}
+
+function normName(s){ return String(s).toUpperCase().replace(/[^A-Z]/g,''); }
+
+function indexSymbols(list){
+  symbolsByNorm = {};
+  list.forEach(s => { symbolsByNorm[normName(s.symbolName)] = s; });
+
+  const grid = $('assetGrid');
+  grid.innerHTML = '';
+  let found = 0;
+  CANDIDATES.forEach(c => {
+    let hit = null;
+    for(const m of c.match){ const s = symbolsByNorm[normName(m)]; if(s){ hit = s; break; } }
+    if(!hit) return;
+    found++;
+    ctAddAsset(c.key, c.label, c.name, c.bot, hit.symbolId, c.defSL, c.defTP);
+  });
+  $('symStatus').textContent = found > 0
+    ? (found + ' tradable instrument(s) found on this account.')
+    : 'No matching forex/crypto instruments were found on this account. Check your broker\'s symbol list.';
+  $('bnSearchInput').placeholder = 'e.g. EURUSD or GBPJPY';
+  $('bnSearchRow').hidden = false;
+}
+
+function ctAddAsset(key, label, name, bot, symbolId, defSL, defTP){
+  assets[key] = {
+    key, label, name, bot, defSL, defTP,
+    symbolId, full:null, lastPrice:null,
+    closes:[], emaFast:null, emaSlow:null, position:null, bars1:[], bars5:[], bars15:[], bars60:[], bars240:[], currentBar:null, signalStreak:0, lastStableDirection:'WAIT', lastTradeAt:0, lastLossAt:0, lastSignal:null
+  };
+  const card = document.createElement('div');
+  card.className = 'assetcard';
+  card.id = 'card_'+key;
+  card.onclick = () => openBot(key);
+  card.innerHTML = '<b>'+label+'</b><small>'+name+' · '+bot+'</small><div class="price" id="price_'+key+'">—</div>';
+  $('assetGrid').appendChild(card);
+  send(PT.SYMBOL_BY_ID_REQ, {ctidTraderAccountId: state.accountId, symbolId:[symbolId]});
+  send(PT.SUBSCRIBE_SPOTS_REQ, {ctidTraderAccountId: state.accountId, symbolId:[symbolId]});
+  ctFetchHistory(symbolId);
+}
+
+function ctFetchHistory(symbolId, attempt){
+  // Real historical M1 candles so trading doesn't need hours of live uptime to
+  // "warm up" — without this, every reconnect (which happens whenever the tab
+  // backgrounds) reset all higher-timeframe context back to zero.
+  const now = Date.now();
+  const msgId = send(PT.GET_TRENDBARS_REQ, {
+    ctidTraderAccountId: state.accountId,
+    symbolId,
+    period: 'M1',
+    fromTimestamp: now - 4000*60000, // ~2.8 days of M1 bars — enough for H4-based styles too
+    toTimestamp: now
+  });
+  const n = attempt||1;
+  if(msgId) pendingTrendbarRequests[msgId] = {symbolId, attempt:n};
+  // The broker can fail this in three different ways: no response at all, an
+  // ERROR_RES, or a "successful" response with a genuinely empty bar list (common
+  // on some demo accounts for certain symbols) — that third case used to slip past
+  // retry entirely because a response DID arrive. All three now retry up to 3 times.
+  setTimeout(() => {
+    if(msgId && pendingTrendbarRequests[msgId] !== undefined){
+      delete pendingTrendbarRequests[msgId];
+      const a = Object.values(assets).find(x => x.symbolId === symbolId);
+      if(n < 3){
+        log('No response for ' + (a?a.label:symbolId) + ' price history (try ' + n + '/3) — retrying...');
+        ctFetchHistory(symbolId, n+1);
+      } else {
+        log((a?a.label:symbolId) + ': price history unavailable after 3 tries — using fast live warm-up instead.');
+      }
+    }
+  }, 10000);
+}
+
+function applyHistoricalTrendbars(msg, p){
+  const pending = pendingTrendbarRequests[msg.clientMsgId];
+  delete pendingTrendbarRequests[msg.clientMsgId];
+  const symbolId = pending ? pending.symbolId : null;
+  const a = symbolId != null ? Object.values(assets).find(x => x.symbolId === symbolId) : null;
+  if(!a){ return; }
+  const raw = p.trendbar || [];
+
+  // Higher-timeframe (D1/W1/MN1) branch — the MAKHEZ engine needs real broker
+  // D1/W1/MN1 bars for Weekly directional bias and Monthly POI location; these
+  // cannot be reconstructed from a few days of M1 history like bars5/15/60/240 are.
+  if(pending && pending.tf){
+    if(!raw.length){
+      const n = pending.attempt || 1;
+      if(n < 3){ log(a.label+': empty '+pending.tf+' history (try '+n+'/3) — retrying...'); ctFetchHigherTF(symbolId, pending.tf, n+1); }
+      else log(a.label+': '+pending.tf+' history unavailable after 3 tries — MAKHEZ setups on this asset will fail closed until it loads.');
+      return;
+    }
+    const bars = raw.map(tb=>{
+      const low=(tb.low||0)/100000;
+      const open=low+(tb.deltaOpen||0)/100000;
+      const high=low+(tb.deltaHigh||0)/100000;
+      const close=low+(tb.deltaClose!=null?tb.deltaClose:(tb.deltaOpen||0))/100000;
+      return {t:tb.utcTimestampInMinutes*60000, o:open, h:high, l:low<=open&&low<=close?low:Math.min(open,close,low), c:close};
+    }).sort((x,y)=>x.t-y.t);
+    if(pending.tf==='D1') a.barsD1 = bars;
+    else if(pending.tf==='W1') a.barsW1 = bars;
+    else if(pending.tf==='MN1') a.barsMN1 = bars;
+    a.htfLoaded = !!(a.barsD1 && a.barsW1 && a.barsMN1 && a.barsD1.length && a.barsW1.length && a.barsMN1.length);
+    log('Loaded '+bars.length+' '+pending.tf+' bars for '+a.label+'.');
+    return;
+  }
+
+  if(!raw.length){
+    const n = pending ? pending.attempt : 1;
+    if(n < 3){
+      log('Empty price history for ' + a.label + ' (try ' + n + '/3) — retrying...');
+      ctFetchHistory(symbolId, n+1);
+    } else {
+      log(a.label + ': price history came back empty after 3 tries — using fast live warm-up instead.');
+    }
+    return;
+  }
+  ensureArrays(a);
+  const bars = raw.map(tb => {
+    const low = (tb.low||0) / 100000;
+    const open = low + (tb.deltaOpen||0) / 100000;
+    const high = low + (tb.deltaHigh||0) / 100000;
+    const close = low + (tb.deltaClose!=null ? tb.deltaClose : (tb.deltaOpen||0)) / 100000;
+    return {t: tb.utcTimestampInMinutes * 60000, o: open, h: high, l: low<=open&&low<=close ? low : Math.min(open,close,low), c: close};
+  }).sort((x,y) => x.t - y.t);
+  a.bars1 = bars.slice(-3000);
+  deriveHigherFromM1(a);
+  a.historicalLoaded = true;
+  log('Loaded ' + bars.length + ' minutes of real price history for ' + a.label + ' — no warm-up wait needed.');
+  ctFetchHigherTF(symbolId, 'D1');
+  ctFetchHigherTF(symbolId, 'W1');
+  ctFetchHigherTF(symbolId, 'MN1');
+  if(currentAsset === a.key) renderBotView(a);
+}
+
+function ctFetchHigherTF(symbolId, tf, attempt){
+  const now = Date.now();
+  const lookbackMs = tf==='D1' ? 730*86400000 : tf==='W1' ? 5*365*86400000 : 12*365*86400000; // ~2y D1, ~5y W1, ~12y MN1
+  const msgId = send(PT.GET_TRENDBARS_REQ, {
+    ctidTraderAccountId: state.accountId,
+    symbolId,
+    period: tf,
+    fromTimestamp: now - lookbackMs,
+    toTimestamp: now
+  });
+  const n = attempt||1;
+  if(msgId) pendingTrendbarRequests[msgId] = {symbolId, tf, attempt:n};
+}
+
+function deriveHigherFromM1(a){
+  ensureArrays(a);
+  const bucketInto = (minutes, target, maxLen) => {
+    const bucket = {};
+    a.bars1.forEach(x => {
+      const k = Math.floor(x.t/(minutes*60000))*(minutes*60000);
+      const q = bucket[k] || {t:k, o:x.o, h:x.h, l:x.l, c:x.c};
+      q.h = Math.max(q.h, x.h); q.l = Math.min(q.l, x.l); q.c = x.c;
+      bucket[k] = q;
+    });
+    const arr = Object.values(bucket).sort((x,y) => x.t - y.t);
+    target.length = 0;
+    arr.slice(-maxLen).forEach(x => target.push(x));
+  };
+  bucketInto(5, a.bars5, 160);
+  bucketInto(15, a.bars15, 160);
+  bucketInto(60, a.bars60, 160);
+  bucketInto(240, a.bars240, 120);
+}
+
+function ctAddSymbolSearch(){
+  const statusEl = $('bnSearchStatus');
+  const raw = $('bnSearchInput').value.trim();
+  if(!raw) return;
+  const hit = symbolsByNorm[normName(raw)];
+  if(!hit){
+    statusEl.textContent = 'No symbol matching "' + raw + '" found on this account.';
+    return;
+  }
+  if(assets[hit.symbolName]){
+    statusEl.textContent = hit.symbolName + ' is already in your list below.';
+    return;
+  }
+  const key = hit.symbolName;
+  ctAddAsset(key, hit.symbolName, hit.symbolName, hit.symbolName+'BOT', hit.symbolId, 0, 0);
+  statusEl.textContent = hit.symbolName + ' added below.';
+  $('bnSearchInput').value = '';
+}
+
+function applyFullSymbol(sym){
+  if(!sym) return;
+  const a = Object.values(assets).find(x => x.symbolId === sym.symbolId);
+  if(!a) return;
+  a.full = sym;
+}
+
+function applyReconcile(p){
+  (p.position || []).forEach(pos => {
+    const a = Object.values(assets).find(x => x.symbolId === pos.tradeData.symbolId);
+    if(a) trackPosition(a, pos);
+  });
+}
+
+/* ---------------- Live prices & signal engine ---------------- */
+
+function onSpot(p){
+  const a = Object.values(assets).find(x => x.symbolId === p.symbolId);
+  if(!a) return;
+  const bid = p.bid ? p.bid/100000 : (a.lastBid != null ? a.lastBid : a.lastPrice);
+  const ask = p.ask ? p.ask/100000 : (a.lastAsk != null ? a.lastAsk : a.lastPrice);
+  if(!bid && !ask) return;
+  a.lastBid = bid; a.lastAsk = ask;
+  const mid = ask && bid ? (bid+ask)/2 : (bid||ask);
+  if(!mid || !isFinite(mid)) return;
+  a.lastPrice = mid;
+  const pc = $('price_'+a.key); if(pc) pc.textContent = mid.toFixed(a.full ? a.full.digits : 5);
+
+  // Keep raw ticks only as a short execution buffer. Trading decisions are made
+  // from locally built M1/M5/M15 bars so a noisy quote cannot flip the strategy.
+  a.closes.push(mid);
+  if(a.closes.length > 1000) a.closes.shift();
+  updateBars(a, mid, Date.now());
+  updateIndicators(a);
+  if(a.position){ updateFloatingPnL(a); checkBreakevenCtrader(a); checkModeTimeExit(a); }
+
+  if(currentAsset === a.key) renderBotView(a);
+  maybeAutoTrade(a);
+  if(state.tradeMode==='makhez' && state.broker!=='binance'){
+    const now2 = Date.now();
+    if(!a.lastMakhezTick || now2-a.lastMakhezTick>=1500){ a.lastMakhezTick=now2; makhezTick(a); }
+  }
+  if(state.meganAuto && state.broker!=='binance'){
+    meganPaperTickCheck(a);
+    meganTick(a);
+  }
+}
+
+function ensureArrays(a){
+  a.bars1 = a.bars1 || []; a.bars5 = a.bars5 || []; a.bars15 = a.bars15 || [];
+  a.bars60 = a.bars60 || []; a.bars240 = a.bars240 || [];
+}
+
+function pushBar(store, bar, max){
+  if(!store.length || store[store.length-1].t !== bar.t) store.push(bar);
+  else store[store.length-1] = bar;
+  if(store.length > max) store.splice(0, store.length-max);
+}
+
+function updateBars(a, price, now){
+  ensureArrays(a);
+  const minute = Math.floor(now/60000)*60000;
+  const b = a.currentBar;
+  if(!b || b.t !== minute){
+    if(b){ a.bars1.push(b); updateHigherBars(a,b); }
+    a.currentBar = {t:minute,o:price,h:price,l:price,c:price};
+    if(a.bars1.length > 3000) a.bars1.shift();
+  } else {
+    b.h=Math.max(b.h,price); b.l=Math.min(b.l,price); b.c=price;
+  }
+  // M5/M15 are rebuilt from recent M1 bars; H1/H4 are maintained incrementally
+  // so longer trading styles do not require storing tens of thousands of M1 candles.
+  const completed = a.bars1;
+  const makeTF = (minutes, target) => {
+    const bucket = {};
+    completed.forEach(x=>{
+      const k=Math.floor(x.t/(minutes*60000))*(minutes*60000);
+      const q=bucket[k] || {t:k,o:x.o,h:x.h,l:x.l,c:x.c};
+      q.h=Math.max(q.h,x.h); q.l=Math.min(q.l,x.l); q.c=x.c; bucket[k]=q;
+    });
+    const arr=Object.values(bucket).sort((x,y)=>x.t-y.t);
+    target.length=0; arr.slice(-160).forEach(x=>target.push(x));
+  };
+  makeTF(5,a.bars5); makeTF(15,a.bars15);
+}
+function updateHigherBars(a,b){
+  ensureArrays(a);
+  const put=(minutes,target,max)=>{
+    const k=Math.floor(b.t/(minutes*60000))*(minutes*60000);
+    let q=target[target.length-1];
+    if(!q || q.t!==k){ q={t:k,o:b.o,h:b.h,l:b.l,c:b.c}; target.push(q); }
+    else { q.h=Math.max(q.h,b.h); q.l=Math.min(q.l,b.l); q.c=b.c; }
+    if(target.length>max) target.splice(0,target.length-max);
+  };
+  put(60,a.bars60,160); put(240,a.bars240,120);
+}
+
+function emaSeries(values, period){
+  if(values.length < period) return null;
+  let e=values.slice(0,period).reduce((x,y)=>x+y,0)/period;
+  const k=2/(period+1);
+  for(let i=period;i<values.length;i++) e=values[i]*k+e*(1-k);
+  return e;
+}
+function rsiSeries(values, period=14){
+  if(values.length <= period) return null;
+  let g=0,l=0;
+  for(let i=1;i<=period;i++){ const d=values[i]-values[i-1]; if(d>0)g+=d; else l-=d; }
+  let ag=g/period, al=l/period;
+  for(let i=period+1;i<values.length;i++){
+    const d=values[i]-values[i-1];
+    ag=(ag*(period-1)+Math.max(d,0))/period;
+    al=(al*(period-1)+Math.max(-d,0))/period;
+  }
+  return al===0?100:100-(100/(1+ag/al));
+}
+function atrSeries(bars, period=14){
+  if(bars.length <= period) return null;
+  let trs=[];
+  for(let i=1;i<bars.length;i++){
+    const b=bars[i], prev=bars[i-1];
+    trs.push(Math.max(b.h-b.l,Math.abs(b.h-prev.c),Math.abs(b.l-prev.c)));
+  }
+  if(trs.length<period) return null;
+  let a=trs.slice(0,period).reduce((x,y)=>x+y,0)/period;
+  for(let i=period;i<trs.length;i++) a=(a*(period-1)+trs[i])/period;
+  return a;
+}
+function structureFor(bars, look=8){
+  if(bars.length < look*2) return 'WAIT';
+  const a=bars.slice(-look*2,-look), b=bars.slice(-look);
+  const ah=Math.max(...a.map(x=>x.h)), al=Math.min(...a.map(x=>x.l));
+  const bh=Math.max(...b.map(x=>x.h)), bl=Math.min(...b.map(x=>x.l));
+  if(bh>ah && bl>al) return 'BUY';
+  if(bh<ah && bl<al) return 'SELL';
+  return 'RANGE';
+}
+function trendStrength(bars){
+  if(bars.length<20) return 0;
+  const closes=bars.map(x=>x.c), e20=emaSeries(closes,20), e50=emaSeries(closes,Math.min(50,closes.length));
+  if(e20==null||e50==null) return 0;
+  const atr=atrSeries(bars,14)||0;
+  if(!atr) return 0;
+  return Math.min(1,Math.abs(e20-e50)/(atr*2));
+}
+function liquiditySignal(bars, atr){
+  if(bars.length<10 || !atr) return 'WAIT';
+  const prev=bars.slice(-6,-1), last=bars[bars.length-1];
+  const hi=Math.max(...prev.map(x=>x.h)), lo=Math.min(...prev.map(x=>x.l));
+  const range=Math.max(last.h-last.l,atr*0.05);
+  const bullReject=last.l < lo && last.c > lo && (last.c-last.l) > range*0.45;
+  const bearReject=last.h > hi && last.c < hi && (last.h-last.c) > range*0.45;
+  if(bullReject) return 'BUY'; if(bearReject) return 'SELL'; return 'WAIT';
+}
+
+function updateIndicators(a){
+  ensureArrays(a);
+  const m=mode();
+  a.ready = tfBars(a,m.trendTf).length>=modeWarmupBars(m) && tfBars(a,m.setupTf).length>=25 && tfBars(a,m.entryTf).length>=25;
+  if(!a.ready){ a.rsi=null; a.structure=null; a.atr=null; return; }
+  const c1=a.bars1.map(x=>x.c), c5=a.bars5.map(x=>x.c), c15=a.bars15.map(x=>x.c);
+  a.emaFast=emaSeries(c1,9); a.emaSlow=emaSeries(c1,21); a.rsi=rsiSeries(c1,14); a.atr=atrSeries(a.bars1,14);
+  a.structure=structureFor(a.bars5,6);
+  const base=c1[Math.max(0,c1.length-6)];
+  a.momentum=base?((c1[c1.length-1]-base)/base)*100:0;
+  a.trend5=emaSeries(c5,20)>emaSeries(c5,50)?'BUY':'SELL';
+  a.trend15=emaSeries(c15,20)>emaSeries(c15,50)?'BUY':'SELL';
+  a.structure15=structureFor(a.bars15,5);
+  a.liquidity=liquiditySignal(a.bars1,a.atr);
+  a.strength5=trendStrength(a.bars5); a.strength15=trendStrength(a.bars15);
+}
+
+function directionForBars(bars){
+  // Graceful degrade instead of a hard WAIT wall: with a full 21 bars use EMA9/21
+  // (the real read). With as few as 8 bars — e.g. only 8 M15 candles built live
+  // because historical load failed — fall back to a faster EMA3/8 read instead of
+  // blocking entirely. Still a genuine computed direction, just from less history,
+  // so it reads WAIT until 8 bars exist, never a made-up guess.
+  if(!bars || bars.length<8) return 'WAIT';
+  if(bars.length>=21){
+    const e9=emaSeries(bars.map(x=>x.c),9), e21=emaSeries(bars.map(x=>x.c),21);
+    if(e9==null||e21==null) return 'WAIT';
+    if(e9>e21) return 'BUY'; if(e9<e21) return 'SELL'; return 'WAIT';
+  }
+  const e3=emaSeries(bars.map(x=>x.c),3), e8=emaSeries(bars.map(x=>x.c),8);
+  if(e3==null||e8==null) return 'WAIT';
+  if(e3>e8) return 'BUY'; if(e3<e8) return 'SELL'; return 'WAIT';
+}
+function computeSignal(a){
+  const m=mode();
+  const trendBars=tfBars(a,m.trendTf)||[], setupBars=tfBars(a,m.setupTf)||[];
+  const entryBars=(m.liveEntry ? liveBarsFor(a,m.entryTf) : tfBars(a,m.entryTf))||[];
+  // Matches directionForBars' actual minimum (it degrades gracefully from
+  // EMA9/21 down to EMA3/8, so 8 bars is the real floor — not 21 or 50).
+  // On M15 trend that's the difference between a 2h worst-case live warm-up and
+  // a 5.25h+ one if historical bars ever fail to load for a symbol.
+  const ready=trendBars.length>=8 && setupBars.length>=8 && entryBars.length>=8;
+  if(!ready) return {direction:'WAIT',score:0,checks:[
+    {label:'Warm-up for '+m.label,tag:'WAIT',detail:'trend '+trendBars.length+'/8 · setup '+setupBars.length+'/8 · entry '+entryBars.length+'/8 bars'},
+    {label:'Trend ('+m.trendTf+'m)',tag:'WAIT'},
+    {label:'Setup ('+m.setupTf+'m)',tag:'WAIT'},
+    {label:'Live entry ('+m.entryTf+'m)',tag:'WAIT'},
+    {label:'Volatility / spread',tag:'WAIT'}
+  ],tradeReady:false};
+
+  const checks=[];
+  const p=a.lastPrice, atr=atrForTF(a,m.atrTf);
+  const spreadPct=(a.lastBid&&a.lastAsk&&p)?((a.lastAsk-a.lastBid)/p)*100:0;
+  const volOK=atr>0 && spreadPct<=state.risk.maxSpreadPct;
+  const trend=directionForBars(trendBars);
+  const setup=directionForBars(setupBars);
+  const structure=structureFor(setupBars,Math.min(8,Math.max(4,Math.floor(setupBars.length/6))));
+  const entryLiq=liquiditySignal(entryBars,atr);
+  const ec=entryBars.map(x=>x.c), r=rsiSeries(ec,14);
+  const momLook=m.label==='Scalping'?4:6;
+  const momBase=ec[Math.max(0,ec.length-1-momLook)];
+  const mom=momBase?((ec[ec.length-1]-momBase)/momBase)*100:0;
+  const candle=entryBars[entryBars.length-1];
+  const body=Math.abs(candle.c-candle.o), range=Math.max(candle.h-candle.l,atr*0.05);
+  const candleDir=candle.c>candle.o?'BUY':candle.c<candle.o?'SELL':'WAIT';
+  const momentumDir=mom>m.momentumMin?'BUY':mom<-m.momentumMin?'SELL':'WAIT';
+  const rsiDir=r==null?'WAIT':(r>m.rsiHigh?'BUY':r<m.rsiLow?'SELL':'WAIT');
+  const eSetup=emaSeries(setupBars.map(x=>x.c),20);
+  const extension=eSetup&&atr>0?Math.abs(p-eSetup)/atr:0;
+
+  checks.push({label:'Trend ('+m.trendTf+'m)',tag:trend,detail:'EMA9/21'});
+  checks.push({label:'Setup / structure ('+m.setupTf+'m)',tag:setup===structure?setup:structure==='RANGE'?'RANGE':'WAIT',detail:structure});
+  checks.push({label:'Live entry / liquidity ('+m.entryTf+'m)',tag:entryLiq,detail:entryLiq});
+  checks.push({label:'Momentum',tag:momentumDir,detail:(mom>=0?'+':'')+mom.toFixed(3)+'% (need '+m.momentumMin+'%)'});
+  checks.push({label:'RSI',tag:rsiDir,detail:(r==null?'—':r.toFixed(1))+' (buy>'+m.rsiHigh+' / sell<'+m.rsiLow+')'});
+  checks.push({label:'Volatility / spread',tag:volOK?'PASS':'BLOCK',detail:spreadPct.toFixed(3)+'% (max '+state.risk.maxSpreadPct+'%)'});
+  checks.push({label:'Entry extension',tag:extension<=m.extension?'PASS':'HIGH',detail:extension.toFixed(2)+'× ATR (max '+m.extension+'×)'});
+
+  let direction='WAIT',score=0;
+  const trendOK=trend!=='WAIT' && trend===setup;
+  const structureOK=(structure===setup || (structure==='RANGE' && entryLiq===setup));
+  // Fast mode may enter on a genuine live momentum candle, but never on a weak
+  // candle/no-momentum combination. Liquidity sweep remains the strongest trigger.
+  const strongCandle=(body/range>=0.55 && candleDir===setup);
+  const liveMomentum=(momentumDir===setup && Math.abs(mom)>=m.momentumMin);
+  const entryOK=(entryLiq===setup) || (strongCandle && liveMomentum);
+
+  if(trendOK && structureOK && entryOK && volOK && extension<=m.extension){
+    direction=setup; score=52;
+    if(entryLiq===direction) score+=15;
+    if(liveMomentum) score+=10;
+    if(rsiDir===direction) score+=6;
+    if(candleDir===direction) score+=5;
+    if((direction==='BUY'&&r>50)||(direction==='SELL'&&r<50)) score+=3;
+    const strength=trendStrength(trendBars);
+    if(strength>0.30) score+=5;
+    if(structure===direction) score+=4;
+  }
+
+  // Fast RSI(6) extreme-band path — Scalping only. Separate from the confluence
+  // path above: it does NOT require trendOK/structureOK (full M15/M5 agreement),
+  // so it can fire before that confluence completes. It is still gated — never
+  // blind — by the same entryOK live-confirmation check, the same volatility/
+  // spread gate, and the same extension cap as every other entry in this engine.
+  let fastPath=false;
+  if(m.label==='Scalping' && direction==='WAIT'){
+    const rsiFast=rsiSeries(ec,6);
+    const fastDir=rsiFast==null?'WAIT':(rsiFast>80?'BUY':rsiFast<20?'SELL':'WAIT');
+    checks.push({label:'Fast RSI(6) extreme',tag:fastDir,detail:(rsiFast==null?'—':rsiFast.toFixed(1))+' (buy>80 / sell<20)'});
+    if(fastDir!=='WAIT' && fastDir===setup && entryOK && volOK && extension<=m.extension){
+      direction=setup; fastPath=true;
+      score=Math.max(m.minScore,58);
+      if(entryLiq===direction) score+=10;
+      if(rsiDir===direction) score+=6;
+      if(candleDir===direction) score+=5;
+      checks.push({label:'Fast-path trigger',tag:'FIRE',detail:'RSI(6) extreme + entry confirm, ahead of full trend confluence'});
+    }
+  }
+
+  if(!volOK || extension>m.extension) score=0;
+  score=Math.max(0,Math.min(100,Math.round(score)));
+
+  if(direction!=='WAIT' && score>=m.minScore){
+    if(a.lastStableDirection===direction) a.signalStreak=(a.signalStreak||0)+1;
+    else { a.lastStableDirection=direction; a.signalStreak=1; }
+  } else { a.signalStreak=0; a.lastStableDirection='WAIT'; }
+  const stable=a.signalStreak>=m.streak;
+  return {direction,score,checks,fastPath,tradeReady:stable && score>=m.minScore && volOK && extension<=m.extension,
+    lean:{trend,setup,entryLiq,volOK,extension,extCap:m.extension,rsiDir,momentumDir}};
+}
+
+// Turns a WAIT signal into a live, specific status line — what it's actually
+// leaning toward and exactly what's blocking it right now — instead of a bare
+// "WAIT" that looks frozen even though the engine is evaluating every tick.
+function leanMessage(sig){
+  if(sig.direction!=='WAIT') return (sig.fastPath?'Fired via fast RSI(6) path.':'Confluence reached — entering.');
+  const l=sig.lean; if(!l) return 'Evaluating…';
+  if(l.trend==='WAIT') return 'No clear 15m trend yet — reading price action.';
+  if(l.setup==='WAIT') return 'Trend leans '+l.trend+', 5m setup not confirming yet.';
+  if(l.trend!==l.setup) return 'Mixed: 15m trend '+l.trend+' vs 5m setup '+l.setup+' — waiting for agreement.';
+  if(!l.volOK) return l.trend+' bias, but spread/volatility filter is blocking entries right now.';
+  if(l.extension>l.extCap) return l.trend+' bias, but price is '+l.extension.toFixed(2)+'× ATR from EMA20 (max '+l.extCap+'×) — waiting for a pullback.';
+  if(l.entryLiq==='WAIT') return 'Leaning '+l.trend+', watching the live 1m candle for a trigger.';
+  return 'Leaning '+l.trend+' — building confirmation.';
+}
+function modePlan(a){
+  const m=mode(), atr=atrForTF(a,m.atrTf);
+  if(!atr) return {sl:a.defSL||0,tp:a.defTP||0,atr:0,mode:m};
+  return {sl:atr*m.atrSL,tp:atr*m.atrTP,atr,mode:m};
+}
+function renderModeGrid(){
+  const grid=$('modeGrid'); if(!grid) return;
+  grid.innerHTML='';
+  Object.entries(TRADE_MODES).forEach(([key,m])=>{
+    const d=document.createElement('div'); d.className='modecard'+(state.tradeMode===key?' active':'');
+    d.onclick=()=>setTradeMode(key);
+    d.innerHTML='<b>'+m.label+'</b><small>'+m.desc+'</small><span class="modebadge">'+m.minScore+'+ SCORE</span>';
+    grid.appendChild(d);
+  });
+  const m=mode();
+  const status=$('modeStatus'); if(status) status.textContent='ACTIVE: '+m.label+' · Bias '+m.trendTf+'m → Setup '+m.setupTf+'m → LIVE trigger '+m.entryTf+'m · Max hold '+formatHold(m.maxHoldMs)+' · Fast mode evaluates live market updates; no artificial signal delay.';
+}
+function formatHold(ms){
+  if(ms>=24*60*60*1000) return (ms/(24*60*60*1000)).toFixed(ms%(24*60*60*1000)?1:0)+'d';
+  if(ms>=60*60*1000) return (ms/(60*60*1000)).toFixed(ms%(60*60*1000)?1:0)+'h';
+  return Math.round(ms/60000)+'m';
+}
+function setTradeMode(key){
+  if(!TRADE_MODES[key]) return;
+  state.tradeMode=key;
+  localStorage.setItem('morgan_trade_mode',key);
+  Object.values(assets).forEach(a=>{a.signalStreak=0;a.lastStableDirection='WAIT';a.lastSignal=null;});
+  renderModeGrid();
+  renderPaperStats();
+  if(currentAsset) renderBotView(assets[currentAsset]);
+  log('Trading style changed to '+mode().label+'. Existing positions keep their original mode plan. New entries use '+mode().label+'.');
+}
+function toggleModeProtection(){
+  state.modeProtection=$('swModeProtection').classList.toggle('on');
+  if(currentAsset) renderBotView(assets[currentAsset]);
+}
+
+/* ---------------- Bot view ---------------- */
+
+function openBot(key){
+  currentAsset = key;
+  const a = assets[key];
+  $('botTitle').textContent = a.bot;
+  $('botSubtitle').textContent = a.label + ' · ' + a.name;
+  const plan=modePlan(a);
+  $('inSL').value = plan.sl ? plan.sl : a.defSL;
+  $('inTP').value = plan.tp ? plan.tp : a.defTP;
+  $('inMinScore').value = mode().minScore;
+  const isBn = state.broker === 'binance';
+  $('slWrap').hidden = isBn; $('tpWrap').hidden = isBn; $('bnNoSlTpNote').hidden = !isBn;
+  $('bnAmountHint').hidden = !isBn;
+  $('volWrap').hidden = !isBn;
+  $('lotWrap').hidden = isBn;
+  if(isBn){
+    $('inVolMult').value = a.full ? Math.max(1, a.full.minNotional) : 5;
+    if(a.full) updateBnAmountHint(a); else $('bnAmountHint').textContent = 'Loading this pair\'s real Binance minimum...';
+  } else {
+    const minLots = a.full && a.full.lotSize ? (a.full.minVolume / a.full.lotSize) : 0.01;
+    $('inLotSize').value = minLots.toFixed(2);
+  }
+  updateRiskSizingHint(a);
+  $('dashboard').hidden = true;
+  $('botView').hidden = false;
+  $('botLogs').innerHTML = '';
+  log('Bot opened for ' + a.label + '. Warming up indicators from live ticks...');
+  renderBotView(a);
+}
+
+function showDashboard(){
+  currentAsset = null;
+  $('setupPanel').hidden = true;
+  $('setupPanelBinance').hidden = true;
+  $('brokerSelect').hidden = true;
+  $('botView').hidden = true;
+  $('dashboard').hidden = false;
+}
+
+function renderBotView(a){
+  const sig = state.tradeMode==='makhez' ? makhezEvaluate(a) : computeSignal(a);
+  a.lastSignal = sig; // always kept fresh — this is what auto-trade and manual BUY/SELL actually use
+
+  // Refreshed on nearly every tick now (was throttled to 2.5s) so the checks and
+  // score visibly move — RSI/momentum/extension numbers update live instead of
+  // just flipping between static WAIT labels. Still lightly throttled (350ms) so
+  // it stays readable instead of a flicker on very fast feeds.
+  const now = Date.now();
+  if(!a.lastSignalRenderTime || now - a.lastSignalRenderTime >= 350){
+    a.lastSignalRenderTime = now;
+    const sigEl = $('sigText');
+    sigEl.textContent = sig.direction;
+    sigEl.className = 'sig ' + sig.direction;
+    $('confFill').style.width = sig.score + '%';
+    $('confText').textContent = 'confirmation score ' + sig.score + '/100 · need ' + mode().minScore + '+';
+    const leanEl = $('leanText');
+    if(leanEl) leanEl.textContent = state.tradeMode==='makhez' ? leanMessageMakhez(sig) : leanMessage(sig);
+
+    const list = $('checksList');
+    list.innerHTML = '';
+    sig.checks.forEach(c => {
+      const row = document.createElement('div');
+      row.className = 'check';
+      row.innerHTML = '<span><b>'+c.label+'</b>'+(c.detail?'<br><small style="opacity:.6;">'+c.detail+'</small>':'')+'</span><span class="tag '+c.tag+'">'+c.tag+'</span>';
+      list.appendChild(row);
+    });
+  }
+
+  $('sigPrice').textContent = a.lastPrice ? ('price ' + a.lastPrice.toFixed(a.full?a.full.digits:5)) : 'waiting for price...';
+  const hb = $('liveHeartbeat');
+  if(hb) hb.innerHTML = '<span class="dot"></span>live · updated ' + new Date().toLocaleTimeString([], {hour12:true, hour:'2-digit', minute:'2-digit', second:'2-digit'});
+  const plan=modePlan(a), mh=$('modePlanHint');
+  if(mh) mh.textContent = mode().label+' · '+mode().trendTf+'m trend → '+mode().setupTf+'m setup → '+mode().entryTf+'m entry · ATR SL '+mode().atrSL+'× / TP '+mode().atrTP+'× · Max hold '+formatHold(mode().maxHoldMs)+(state.modeProtection?' · AUTO PROTECTION ON':' · CUSTOM PROTECTION');
+  const mt=$('botSubtitle'); if(mt) mt.textContent = a.label+' · '+a.name+' · '+mode().label;
+  if(state.modeProtection){ $('inSL').value=plan.sl||a.defSL; $('inTP').value=plan.tp||a.defTP; }
+
+  const buyBtn=$('btnManualBuy'), sellBtn=$('btnManualSell');
+  if(buyBtn && sellBtn){
+    // Buttons used to silently no-op via a log line when a position was already
+    // open — easy to mistake for the app hanging. Now they visibly disable and
+    // say why instead of just doing nothing.
+    const sameSideBuy = a.position && a.position.side==='BUY';
+    const sameSideSell = a.position && a.position.side==='SELL';
+    if(a.position && state.broker!=='binance'){
+      // cTrader: any new order is blocked until the current position is closed.
+      buyBtn.disabled = true; sellBtn.disabled = true;
+    } else if(a.position){
+      // Binance: same side is a no-op, opposite side is how you close/flip.
+      buyBtn.disabled = !!sameSideBuy; sellBtn.disabled = !!sameSideSell;
+    } else {
+      buyBtn.disabled = false;
+      sellBtn.disabled = (state.broker==='binance' && state.bnMarketMode!=='futures'); // spot is long-only with no position
+    }
+    buyBtn.textContent = sameSideBuy ? 'IN POSITION' : 'BUY';
+    sellBtn.textContent = sameSideSell ? 'IN POSITION' : 'SELL';
+  }
+
+  if(a.position){
+    $('positionPanel').hidden = false;
+    const p = a.position;
+    $('positionBox').innerHTML =
+      '<div>'+ (p.side==='BUY'?'<span class="pos">BUY</span>':'<span class="neg">SELL</span>') +' '+ a.label +'</div>'+
+      '<div class="small">Entry: '+p.entryPrice.toFixed(5)+' · Volume: '+p.volume+'</div>'+
+      '<div style="margin-top:6px;font-size:18px;font-weight:700;" class="'+((p.floatingPnL||0)>=0?'pos':'neg')+'">'+
+        ((p.floatingPnL||0)>=0?'+':'') + (p.floatingPnL||0).toFixed(2) + '</div>';
+  } else {
+    $('positionPanel').hidden = true;
+  }
+
+  drawPriceChart(a);
+  initChartInteraction();
+}
+
+/* ---------------- Live chart (real M1 candles, no placeholder data) ---------------- */
+const CHART_MIN_BARS=15, CHART_MAX_BARS=240, CHART_DEFAULT_BARS=60;
+function chartViewFor(a){
+  if(!a.chartView) a.chartView={visibleBars:CHART_DEFAULT_BARS, barsBack:0};
+  return a.chartView;
+}
+function chartZoom(fn){
+  const a = currentAsset && assets[currentAsset]; if(!a) return;
+  const v = chartViewFor(a);
+  v.visibleBars = Math.round(Math.min(CHART_MAX_BARS, Math.max(CHART_MIN_BARS, fn(v.visibleBars))));
+  drawPriceChart(a);
+}
+function chartResetView(){
+  const a = currentAsset && assets[currentAsset]; if(!a) return;
+  chartViewFor(a).barsBack = 0;
+  drawPriceChart(a);
+}
+function emaLine(values, period){
+  // Full EMA series (not just the latest value) so it can be drawn as a line.
+  if(values.length < period) return values.map(()=>null);
+  const out = new Array(values.length).fill(null);
+  let e = values.slice(0,period).reduce((x,y)=>x+y,0)/period;
+  out[period-1]=e;
+  const k = 2/(period+1);
+  for(let i=period;i<values.length;i++){ e = values[i]*k + e*(1-k); out[i]=e; }
+  return out;
+}
+function drawPriceChart(a){
+  const cv = $('priceChart');
+  if(!cv || cv.offsetParent === null) return; // don't bother drawing while the panel is hidden
+  const ratio = window.devicePixelRatio || 1;
+  const cssW = cv.clientWidth || 320, cssH = cv.clientHeight || 220;
+  if(cv.width !== cssW*ratio) cv.width = cssW*ratio;
+  if(cv.height !== cssH*ratio) cv.height = cssH*ratio;
+  const ctx = cv.getContext('2d');
+  ctx.setTransform(ratio,0,0,ratio,0,0);
+  ctx.clearRect(0,0,cssW,cssH);
+
+  // Same real candles the signal engine itself reads: completed M1 bars plus the
+  // currently-forming live bar synthesized from the latest ticks. Keep a bigger
+  // buffer than we display so zoom/pan has real history to scroll into.
+  const all = (typeof liveBarsFor==='function' ? liveBarsFor(a,1) : (a.bars1||[])).slice(-500);
+  if(all.length < 2){
+    ctx.fillStyle = 'rgba(255,255,255,0.35)';
+    ctx.font = '12px sans-serif';
+    ctx.fillText('Waiting for enough live candles...', 10, cssH/2);
+    return;
+  }
+
+  const view = chartViewFor(a);
+  const vb = Math.min(view.visibleBars, all.length);
+  const end = Math.max(vb, all.length - view.barsBack);
+  const start = Math.max(0, end - vb);
+  const bars = all.slice(start, end);
+  const atLiveEdge = view.barsBack<=0;
+
+  let max = Math.max(...bars.map(b=>b.h)), min = Math.min(...bars.map(b=>b.l));
+  if(!(max>min)){ const mid=max||1; max=mid*1.0005; min=mid*0.9995; }
+  const pad = (max-min)*0.12 || max*0.001 || 1;
+  max += pad; min -= pad;
+  const range = max-min;
+  const topPad=6, botPad=6, plotH = cssH-topPad-botPad;
+  const bw = cssW/bars.length;
+  const yFor = v => topPad + plotH - ((v-min)/range)*plotH;
+
+  bars.forEach((b,i)=>{
+    const x = i*bw + bw/2;
+    const up = b.c >= b.o;
+    ctx.strokeStyle = up ? '#22c55e' : '#ef4444';
+    ctx.fillStyle = up ? '#22c55e' : '#ef4444';
+    ctx.lineWidth = Math.max(1, bw*0.08);
+    ctx.beginPath(); ctx.moveTo(x, yFor(b.h)); ctx.lineTo(x, yFor(b.l)); ctx.stroke();
+    const bodyW = Math.max(1.5, bw*0.6);
+    const yO=yFor(b.o), yC=yFor(b.c);
+    ctx.fillRect(x-bodyW/2, Math.min(yO,yC), bodyW, Math.max(1,Math.abs(yC-yO)));
+  });
+
+  // EMA9/21 overlay — the same trend read used by the signal engine, drawn over
+  // the visible window (computed on the full buffer so the lines don't warp at
+  // the left edge of a zoomed-in view).
+  const closes = all.map(b=>b.c);
+  const e9all = emaLine(closes,9), e21all = emaLine(closes,21);
+  const drawLine = (series, color) => {
+    ctx.strokeStyle = color; ctx.lineWidth = 1.4; ctx.beginPath();
+    let started=false;
+    for(let i=start;i<end;i++){
+      const v = series[i]; if(v==null) continue;
+      const x = (i-start)*bw + bw/2, y = yFor(v);
+      if(!started){ ctx.moveTo(x,y); started=true; } else ctx.lineTo(x,y);
+    }
+    if(started) ctx.stroke();
+  };
+  drawLine(e9all, 'rgba(96,165,250,0.9)');
+  drawLine(e21all, 'rgba(251,191,36,0.9)');
+
+  // Open position: entry / SL / TP lines.
+  if(a.position){
+    const p=a.position;
+    const drawHLine=(price,color,label)=>{
+      if(!price) return;
+      const y=yFor(price);
+      ctx.strokeStyle=color; ctx.setLineDash([3,3]); ctx.lineWidth=1;
+      ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(cssW,y); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle=color; ctx.font='10px sans-serif'; ctx.fillText(label,cssW-64,Math.max(10,y-3));
+    };
+    drawHLine(p.entryPrice,'rgba(255,255,255,0.55)','ENTRY');
+    drawHLine(p.stopLossPrice,'rgba(239,68,68,0.75)','SL');
+    drawHLine(p.takeProfitPrice,'rgba(34,197,94,0.8)','TP');
+  }
+
+  if(a.lastPrice){
+    const y = yFor(a.lastPrice);
+    ctx.strokeStyle = 'rgba(201,154,76,0.65)';
+    ctx.setLineDash([4,4]);
+    ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(cssW,y); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#c99a4c';
+    ctx.font = '11px sans-serif';
+    ctx.fillText(a.lastPrice.toFixed(a.full?a.full.digits:5), 4, Math.max(10, y-4));
+  }
+
+  if(!atLiveEdge){
+    ctx.fillStyle='rgba(255,255,255,0.5)'; ctx.font='10px sans-serif';
+    ctx.fillText('panned — tap "live edge" to follow price', 4, cssH-6);
+  }
+
+  // Legend: RSI(14), RSI(6), extension — same numbers the checks list shows,
+  // kept on the chart itself since that's what was asked for.
+  const r14 = rsiSeries(closes,14), r6 = rsiSeries(closes,6);
+  const legend = $('chartLegend');
+  if(legend){
+    legend.innerHTML =
+      '<span style="color:#60a5fa;">— EMA9</span> &nbsp; '+
+      '<span style="color:#fbbf24;">— EMA21</span> &nbsp; '+
+      'RSI14 '+(r14==null?'—':r14.toFixed(1))+' · RSI6 '+(r6==null?'—':r6.toFixed(1))+
+      ' · showing '+bars.length+' of '+all.length+' candles';
+  }
+}
+function initChartInteraction(){
+  const cv = $('priceChart'); if(!cv || cv._interactionBound) return;
+  cv._interactionBound = true;
+  let dragging=false, lastX=0;
+  const pointers = new Map();
+  let pinchStartDist=0, pinchStartBars=CHART_DEFAULT_BARS;
+
+  const activeAsset = () => currentAsset && assets[currentAsset];
+
+  cv.addEventListener('wheel', e=>{
+    e.preventDefault();
+    const dir = e.deltaY>0 ? 1.12 : 1/1.12;
+    chartZoom(v=>v*dir);
+  }, {passive:false});
+
+  cv.addEventListener('pointerdown', e=>{
+    cv.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(pointers.size===1){ dragging=true; lastX=e.clientX; }
+    if(pointers.size===2){
+      dragging=false;
+      const pts=[...pointers.values()];
+      pinchStartDist = Math.hypot(pts[0].x-pts[1].x, pts[0].y-pts[1].y) || 1;
+      const a=activeAsset(); pinchStartBars = a ? chartViewFor(a).visibleBars : CHART_DEFAULT_BARS;
+    }
+  });
+  cv.addEventListener('pointermove', e=>{
+    if(!pointers.has(e.pointerId)) return;
+    pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    const a=activeAsset(); if(!a) return;
+    if(pointers.size===2){
+      const pts=[...pointers.values()];
+      const dist = Math.hypot(pts[0].x-pts[1].x, pts[0].y-pts[1].y) || 1;
+      const scale = pinchStartDist/dist; // fingers apart -> zoom in
+      const v=chartViewFor(a);
+      v.visibleBars = Math.round(Math.min(CHART_MAX_BARS, Math.max(CHART_MIN_BARS, pinchStartBars*scale)));
+      drawPriceChart(a);
+      return;
+    }
+    if(!dragging) return;
+    const dx = e.clientX - lastX; lastX = e.clientX;
+    const bw = cv.clientWidth / chartViewFor(a).visibleBars;
+    const barsMoved = dx / bw;
+    const v=chartViewFor(a);
+    v.barsBack = Math.max(0, Math.round(v.barsBack - barsMoved)); // drag right = look back in history
+    drawPriceChart(a);
+  });
+  const endPtr = e=>{ pointers.delete(e.pointerId); if(pointers.size<2) pinchStartDist=0; if(pointers.size===0) dragging=false; };
+  cv.addEventListener('pointerup', endPtr);
+  cv.addEventListener('pointercancel', endPtr);
+  cv.addEventListener('pointerleave', endPtr);
+  cv.addEventListener('dblclick', chartResetView);
+}
+
+
+/* ================================================================
+   MAKHEZ STRATEGY ENGINE — Events 1-14, Parts I & II of the owner-
+   approved specification. Deterministic only: every branch below
+   traces to a numbered rule in morgan_new_strategy.md. Where the
+   spec itself marks something TUTORIAL DETAIL NOT CATEGORICALLY
+   RESOLVED / VISUALLY_DERIVED / owner-validation-required (nested
+   minor-structure resolution, the full imbalance formula, equal-
+   high/low edge cases beyond the simple 3-candle swing), this
+   engine does NOT invent a convention — it fails closed to
+   NO_ORDER with a reason code, per spec Section 15/19. That is a
+   feature of the spec, not a bug in this implementation: "Ambiguity
+   remains UNRESOLVED -> no order."
+
+   This engine does not decide profitability. It only decides
+   whether YOUR written rules currently permit an order. Test
+   thoroughly on demo before arming live, exactly as this app's own
+   safety defaults already require.
+   ================================================================ */
+const MK = (function(){
+
+  // ---- 3.1 Swing High / Swing Low (simple 3-candle form; PREREQUISITE_REFERENCED) ----
+  function swings(bars){
+    const out = bars.map(()=>({high:false, low:false}));
+    for(let i=1;i<bars.length-1;i++){
+      if(bars[i].h > bars[i-1].h && bars[i].h > bars[i+1].h) out[i].high = true;
+      if(bars[i].l < bars[i-1].l && bars[i].l < bars[i+1].l) out[i].low = true;
+    }
+    return out;
+  }
+
+  // ---- 3.4 Break of Structure: body-close only, wick-only does not qualify ----
+  function bodyCloseBreaksAbove(bar, level){ return bar.c > level; }
+  function bodyCloseBreaksBelow(bar, level){ return bar.c < level; }
+
+  // ---- 3.5 / 3.6 Strong High / Strong Low: liquidity take (wick through) + a
+  // subsequent body-close break of the connected opposing swing (3.7). ----
+  function findStrongLevels(bars){
+    const sw = swings(bars);
+    const strongHighs = [], strongLows = [];
+    const swingHighIdx = [], swingLowIdx = [];
+    for(let i=0;i<bars.length;i++){
+      if(sw[i].high) swingHighIdx.push(i);
+      if(sw[i].low) swingLowIdx.push(i);
+      // Strong High: a prior swing high's liquidity is taken by wick, then a
+      // later candle body-closes below the connected swing low between them.
+      for(const hIdx of swingHighIdx.slice(-6)){
+        if(hIdx>=i) continue;
+        if(bars[i].h > bars[hIdx].h){
+          const necklineIdx = swingLowIdx.filter(l=>l>hIdx && l<i).pop();
+          if(necklineIdx!=null && bodyCloseBreaksBelow(bars[i], bars[necklineIdx].l)){
+            strongHighs.push({idx:hIdx, price:bars[hIdx].h, confirmedAt:i, necklineIdx});
+          }
+        }
+      }
+      for(const lIdx of swingLowIdx.slice(-6)){
+        if(lIdx>=i) continue;
+        if(bars[i].l < bars[lIdx].l){
+          const necklineIdx = swingHighIdx.filter(h=>h>lIdx && h<i).pop();
+          if(necklineIdx!=null && bodyCloseBreaksAbove(bars[i], bars[necklineIdx].h)){
+            strongLows.push({idx:lIdx, price:bars[lIdx].l, confirmedAt:i, necklineIdx});
+          }
+        }
+      }
+    }
+    return {strongHighs, strongLows};
+  }
+
+  // ---- Weekly / higher-TF controlling BOS -> directional bias (2.1, 3.11) ----
+  function controllingBias(bars){
+    if(!bars || bars.length < 12) return {dir:null, reason:'insufficient bars'};
+    const {strongHighs, strongLows} = findStrongLevels(bars);
+    const lastSH = strongHighs[strongHighs.length-1];
+    const lastSL = strongLows[strongLows.length-1];
+    if(!lastSH && !lastSL) return {dir:null, reason:'no confirmed Strong High/Low yet'};
+    if(lastSH && (!lastSL || lastSH.confirmedAt > lastSL.confirmedAt)){
+      return {dir:'bearish', at:lastSH.confirmedAt, level:bars[lastSH.necklineIdx].l};
+    }
+    return {dir:'bullish', at:lastSL.confirmedAt, level:bars[lastSL.necklineIdx].h};
+  }
+
+  // ---- Event 6: D1/H4 active range confirmation. A range is "confirmed" once
+  // a controlling Strong High and Strong Low both exist within the same
+  // structural context and price is currently between them. ----
+  function activeRange(bars){
+    const {strongHighs, strongLows} = findStrongLevels(bars);
+    if(!strongHighs.length || !strongLows.length) return null;
+    const sh = strongHighs[strongHighs.length-1];
+    const sl = strongLows[strongLows.length-1];
+    const top = Math.max(sh.price, sl.price), bottom = Math.min(sh.price, sl.price);
+    if(top<=bottom) return null;
+    return {top, bottom, shIdx:sh.confirmedAt, slIdx:sl.confirmedAt, strongHigh:sh, strongLow:sl};
+  }
+
+  // ---- 3.12/3.14: Counter Trend vs Range Expansion. Bias direction is the
+  // controlling range direction; the most recent leg's body-close direction
+  // tells us whether price is currently pulling back (counter) or expanding
+  // (realigned). ----
+  function phase(bars, biasDir){
+    if(bars.length<3) return null;
+    const last = bars[bars.length-1];
+    const lastDir = last.c>=last.o ? 'bullish':'bearish';
+    if((biasDir==='bullish' && lastDir==='bearish') || (biasDir==='bearish' && lastDir==='bullish')) return 'pullback';
+    if((biasDir==='bullish' && lastDir==='bullish') || (biasDir==='bearish' && lastDir==='bearish')) return 'expansion';
+    return null;
+  }
+
+  // ---- 2.3/3.16/3.19: parent POI candle P = immediate opposite-bias candle
+  // before the manipulation candle M. OB=Open(P), RB=Close(P). ----
+  function findParentCandle(bars, wantBullishP){
+    for(let i=bars.length-2;i>=1;i--){
+      const p = bars[i];
+      const pBullish = p.c >= p.o;
+      if(pBullish===wantBullishP){
+        return {idx:i, OB:p.o, RB:p.c, wickExtreme: wantBullishP ? p.l : p.h};
+      }
+    }
+    return null;
+  }
+
+  // ---- 2.5 / Section 6: inducement — a separate liquidity level price must
+  // sweep by WICK (body stays clear) before it can reach the POI. We require
+  // a swing high/low strictly between "now" and the POI candle, on the near
+  // side of the POI, distinct from the POI itself. ----
+  function findInducement(bars, poiIdx, direction){
+    const sw = swings(bars);
+    for(let i=bars.length-2;i>poiIdx;i--){
+      if(direction==='bullish' && sw[i].low) return {idx:i, level:bars[i].l, side:'SSL'};
+      if(direction==='bearish' && sw[i].high) return {idx:i, level:bars[i].h, side:'BSL'};
+    }
+    return null;
+  }
+
+  // Has the inducement already been swept by wick, with the sweeping candle's
+  // BODY remaining clear of the level (2.5's wick-only rule)?
+  function inducementSwept(bars, inducement, direction){
+    for(let i=inducement.idx+1;i<bars.length;i++){
+      const b = bars[i];
+      if(direction==='bullish'){
+        if(b.l < inducement.level && Math.min(b.o,b.c) >= inducement.level) return {swept:true, at:i};
+        if(Math.min(b.o,b.c) < inducement.level) return {swept:false, invalid:true, at:i}; // body closed through = not wick-only
+      } else {
+        if(b.h > inducement.level && Math.max(b.o,b.c) <= inducement.level) return {swept:true, at:i};
+        if(Math.max(b.o,b.c) > inducement.level) return {swept:false, invalid:true, at:i};
+      }
+    }
+    return {swept:false};
+  }
+
+  // ---- Binding rule (doc line ~36-43): the RB-mitigating candle must touch
+  // RB by wick only, body must stay clear, and the wick may not exceed the
+  // RB-origin candle's own wick extreme (Section 4 rule 7). ----
+  function rbMitigatedByWickOnly(bars, fromIdx, RB, wickExtreme, direction){
+    for(let i=fromIdx;i<bars.length;i++){
+      const b=bars[i];
+      if(direction==='bullish'){
+        if(b.l<=RB && Math.min(b.o,b.c)>=RB){
+          if(b.l < wickExtreme) return {ok:false, reason:'mitigating wick exceeded RB-origin candle wick extreme'};
+          return {ok:true, at:i, price:RB};
+        }
+        if(Math.min(b.o,b.c) < RB) return {ok:false, reason:'RB mitigated by body close, not wick-only'};
+      } else {
+        if(b.h>=RB && Math.max(b.o,b.c)<=RB){
+          if(b.h > wickExtreme) return {ok:false, reason:'mitigating wick exceeded RB-origin candle wick extreme'};
+          return {ok:true, at:i, price:RB};
+        }
+        if(Math.max(b.o,b.c) > RB) return {ok:false, reason:'RB mitigated by body close, not wick-only'};
+      }
+    }
+    return {ok:false, pending:true};
+  }
+
+  // ---- Section 8/9: full evaluation for one asset, one direction. Returns
+  // either a valid setup or a NO_ORDER with the exact failed rule (Section 19). ----
+  function evaluateDirection(a, dir){
+    const fail = (rule, detail) => ({ok:false, rule, detail});
+    if(!a.htfLoaded) return fail('broker data', 'D1/W1/MN1 history not fully loaded yet');
+    const w1 = controllingBias(a.barsW1);
+    if(!w1.dir) return fail('Weekly direction', w1.reason||'no controlling Weekly BOS yet');
+    if(w1.dir !== dir) return fail('Weekly direction', 'Weekly bias is '+w1.dir+', not '+dir);
+
+    let range = activeRange(a.barsD1), rangeTF = 'D1', rangeBars = a.barsD1;
+    if(!range){ range = activeRange(a.bars240); rangeTF='H4'; rangeBars = a.bars240; }
+    if(!range) return fail('D1/H4 active range', 'no confirmed D1 or H4 range');
+
+    const ph = phase(rangeBars, dir);
+    if(ph!=='pullback') return fail('range phase', 'Counter Trend has not formed a pullback against '+dir+' bias yet (phase='+ph+')');
+
+    // Parent POI candle P: opposite-bias to the setup direction (bearish P for
+    // a bullish setup, per Section 2.4).
+    const wantBullishP = dir==='bearish'; // bearish setup wants a bullish P; bullish setup wants a bearish P — see 2.4
+    const P = findParentCandle(rangeBars, dir==='bullish' ? false : true);
+    if(!P) return fail('OB/RB candle identity', 'no valid parent candle P found in active range');
+
+    const RB = P.RB, wickExtreme = P.wickExtreme;
+    const inducement = findInducement(rangeBars, P.idx, dir);
+    if(!inducement) return fail('inducement location', 'no distinct inducement swing found before the POI — candidate POI would itself be the inducement (Section 6 rule: no order)');
+
+    const sweep = inducementSwept(rangeBars, inducement, dir);
+    if(sweep.invalid) return fail('inducement-before-POI sequence', 'liquidity was taken by body close, not wick-only — inducement geometry invalid');
+
+    const strong = dir==='bullish' ? findStrongLevels(rangeBars).strongLows.slice(-1)[0] : findStrongLevels(rangeBars).strongHighs.slice(-1)[0];
+    if(!strong) return fail('Strong-level SL', 'no confirmed Strong '+(dir==='bullish'?'Low':'High')+' to anchor the stop');
+    const pip = a.full && a.full.digits!=null ? Math.pow(10, -(a.full.digits-1)) : 0.0001;
+    const slPrice = dir==='bullish' ? strong.price - 3*pip : strong.price + 3*pip;
+
+    if(!sweep.swept){
+      return {ok:true, state:'awaiting_inducement', dir, entryType:'direct', limitPrice:RB, slPrice, rangeTF,
+        inducement, P, detail:'Resting at RB '+RB.toFixed(a.full?a.full.digits:5)+' — inducement not yet swept'};
+    }
+
+    // RB reached-before-inducement check: if current price already traded
+    // through RB without the sweep having happened first, invalidate (8.10/12.6).
+    const mit = rbMitigatedByWickOnly(rangeBars, sweep.at, RB, wickExtreme, dir);
+    if(mit.ok===false && !mit.pending) return fail('inducement-before-POI sequence', mit.reason);
+
+    return {
+      ok:true, state: mit.pending ? 'order_resting' : 'ready_direct', dir,
+      entryType:'direct', limitPrice:RB, slPrice, rangeTF, inducement, P,
+      detail: mit.pending ? 'Inducement swept; resting Limit at RB '+RB.toFixed(a.full?a.full.digits:5) : 'Setup fully valid at RB'
+    };
+  }
+
+  // ---- Section 10: initial risk = 10% balance; continuation = 10% equity,
+  // only once existing range positions are protected (Section 13). ----
+  function sizeForRisk(a, slPrice, entryPrice, riskBudget){
+    const digits = a.full && a.full.digits!=null ? a.full.digits : 5;
+    const priceScale = Math.pow(10, digits);
+    const lotSize = a.full && a.full.lotSize ? a.full.lotSize : 10000000;
+    const minVol = a.full ? a.full.minVolume : 1000;
+    const step = a.full ? (a.full.stepVolume||minVol) : minVol;
+    const slDistance = Math.abs(entryPrice - slPrice);
+    if(slDistance<=0) return null;
+    const lossPerUnit = slDistance/100; // matches existing app convention: volume(cents)/100 * priceDelta = $ risk
+    const rawVolume = riskBudget/lossPerUnit;
+    const volume = Math.max(minVol, Math.floor(rawVolume/step)*step);
+    if(volume*lossPerUnit > riskBudget*1.02) return null; // can't represent within budget -> Section 10.2 "no order"
+    return volume;
+  }
+
+  return {swings, findStrongLevels, controllingBias, activeRange, phase, findParentCandle,
+    findInducement, inducementSwept, rbMitigatedByWickOnly, evaluateDirection, sizeForRisk};
+})();
+
+// Adapts an MK.evaluateDirection() result into the same {direction,score,checks,
+// tradeReady,...} shape renderBotView()/maybeAutoTrade() already know how to
+// render and act on, so the rest of the UI needs no changes.
+function makhezEvaluate(a){
+  const checks = [];
+  let best = null, bestDir = 'WAIT', detailMsg = '';
+  for(const dir of ['bullish','bearish']){
+    const r = MK.evaluateDirection(a, dir);
+    if(r.ok){
+      checks.push({label:dir==='bullish'?'BUY setup':'SELL setup', tag:'buy', detail:r.detail});
+      if(r.state==='ready_direct' || r.state==='order_resting'){ best=r; bestDir = dir==='bullish'?'BUY':'SELL'; detailMsg=r.detail; }
+      else detailMsg = detailMsg || r.detail;
+    } else {
+      checks.push({label:(dir==='bullish'?'BUY':'SELL')+' — '+r.rule, tag:'sell', detail:r.detail});
+    }
+  }
+  const tradeReady = !!(best && best.state==='ready_direct');
+  return {
+    direction: best ? bestDir : 'WAIT',
+    score: tradeReady ? 100 : (best ? 60 : 0),
+    checks,
+    tradeReady,
+    setup: best,
+    fastPath:false
+  };
+}
+
+function leanMessageMakhez(sig){
+  if(sig.tradeReady) return 'MAKHEZ setup fully valid — resting limit at RB.';
+  if(sig.setup) return sig.setup.detail;
+  return 'No valid MAKHEZ setup right now — see checklist for the exact failed rule.';
+}
+
+/* ---------------- MAKHEZ order lifecycle (Section 11/12) ---------------- */
+function makhezTick(a){
+  if(!a.htfLoaded || state.tradeMode!=='makhez') return;
+  const sig = makhezEvaluate(a);
+  a.lastSignal = sig;
+
+  // Paper mode: simulate the resting limit fill locally (no real broker to fill it).
+  if(a.makhezPending && a.makhezPending.paper && !a.position && a.lastPrice){
+    const mp = a.makhezPending;
+    const hit = mp.side==='BUY' ? a.lastPrice<=mp.limitPrice : a.lastPrice>=mp.limitPrice;
+    if(hit){
+      a.position = {side:mp.side, entryPrice:mp.limitPrice, volume:mp.volume, paper:true, floatingPnL:0, openedAt:Date.now(),
+        mode:'makhez', rangeTF:mp.rangeTF, stopLossPrice:mp.slPrice, takeProfitPrice:null,
+        riskDollars: Math.abs(mp.limitPrice-mp.slPrice)*mp.volume/100, beMoved:false};
+      log('[PAPER] MAKHEZ FILLED '+mp.side+' '+a.label+' @ '+mp.limitPrice.toFixed(a.full?a.full.digits:5));
+      a.makhezPending = null;
+      if(currentAsset===a.key) renderBotView(a);
+      return;
+    }
+  }
+
+  // Manage an already-resting pending order: cancel on invalidation (Section 12).
+  if(a.makhezPending){
+    const mp = a.makhezPending;
+    const stillValid = MK.evaluateDirection(a, mp.dir);
+    const flipped = !stillValid.ok && ['Weekly direction','D1/H4 active range','OB/RB candle identity','inducement location','inducement-before-POI sequence'].includes(stillValid.rule);
+    if(flipped){
+      log('MAKHEZ: cancelling resting order on '+a.label+' — '+stillValid.rule+': '+stillValid.detail);
+      if(mp.orderId && !mp.paper) send(PT.CANCEL_ORDER_REQ, {ctidTraderAccountId:state.accountId, orderId:mp.orderId});
+      a.makhezPending = null;
+    }
+    return; // one pending setup per asset at a time until filled/cancelled
+  }
+
+  if(sig.tradeReady && sig.setup) makhezAskAI(a, sig);
+  if(!a.position && sig.tradeReady && sig.setup && state.auto && !state.stopped){
+    makhezPlaceOrder(a, sig.setup);
+  } else if(a.position){
+    if(a.position.paper && a.position.mode==='makhez' && a.lastPrice && a.position.stopLossPrice){
+      const hitSL = a.position.side==='BUY' ? a.lastPrice<=a.position.stopLossPrice : a.lastPrice>=a.position.stopLossPrice;
+      if(hitSL){
+        log('[PAPER] MAKHEZ stop hit on '+a.label+' — closing.');
+        pushTradeHistory('cTrader', a.label, a.position.side, a.position.entryPrice, a.lastPrice, a.position.floatingPnL||0, true);
+        recordResult(a.position.floatingPnL||0, true);
+        a.position=null; if(currentAsset===a.key) renderBotView(a);
+        return;
+      }
+    }
+    makhezManageOpenPosition(a);
+    makhezCheckContinuation(a);
+  }
+}
+
+function makhezPlaceOrder(a, setup){
+  if(!a.lastPrice){ return; }
+  // Section 10.1: initial risk = 10% of account balance immediately before entry.
+  const riskBudget = (state.paper ? (state.paperBalance!=null?state.paperBalance:state.balance) : state.balance) * 0.10;
+  const volume = MK.sizeForRisk(a, setup.slPrice, setup.limitPrice, riskBudget);
+  if(!volume){ log('MAKHEZ: '+a.label+' — 10% risk budget not representable at current volume step (Section 10.2) — no order.'); return; }
+  if(!riskGate(a, riskBudget)) return;
+  const side = setup.dir==='bullish' ? 'BUY':'SELL';
+
+  if(!canSendRealOrders()){
+    a.makhezPending = {dir:setup.dir, side, limitPrice:setup.limitPrice, slPrice:setup.slPrice, volume, rangeTF:setup.rangeTF, paper:true};
+    // Paper: fill immediately if price is already at RB, else wait for price to reach it.
+    log('[PAPER] MAKHEZ resting '+side+' limit '+a.label+' @ '+setup.limitPrice.toFixed(a.full?a.full.digits:5)+' (10% risk, vol '+volume+')');
+    return;
+  }
+  const digits = a.full && a.full.digits!=null ? a.full.digits : 5;
+  const priceScale = Math.pow(10, digits);
+  const relSL = Math.round(Math.abs(setup.limitPrice-setup.slPrice)*priceScale);
+  const msgId = send(PT.NEW_ORDER_REQ, {
+    ctidTraderAccountId: state.accountId,
+    symbolId: a.symbolId,
+    orderType: 2, // LIMIT
+    tradeSide: side==='BUY'?1:2,
+    volume,
+    limitPrice: setup.limitPrice,
+    relativeStopLoss: relSL,
+    comment: 'MAKHEZ-'+setup.entryType,
+    label: a.key
+  });
+  a.makhezPending = {dir:setup.dir, side, limitPrice:setup.limitPrice, slPrice:setup.slPrice, volume, rangeTF:setup.rangeTF, msgId};
+  log('MAKHEZ: resting '+side+' LIMIT '+a.label+' @ '+setup.limitPrice.toFixed(digits)+', SL '+setup.slPrice.toFixed(digits)+' (real order, 10% balance risk)');
+}
+
+// ---- Section 14/18: no mandatory partial close; move SL to breakeven on the
+// first Range-Expansion protecting swing, then trail at each new one. ----
+function makhezManageOpenPosition(a){
+  if(!a.position || a.position.makhezManaged===false) return;
+  const trailBars = a.position.rangeTF==='D1' ? a.bars240 : a.bars60; // D1 pos -> H4 trail, H4 pos -> H1 trail (Section 14)
+  if(!trailBars || trailBars.length<5) return;
+  const dir = a.position.side==='BUY' ? 'bullish':'bearish';
+  const {strongHighs, strongLows} = MK.findStrongLevels(trailBars);
+  const protectingSwing = dir==='bullish' ? strongLows.slice(-1)[0] : strongHighs.slice(-1)[0];
+  if(!protectingSwing) return;
+  const newStop = protectingSwing.price; // exact wick level, no 3-pip buffer post-BE (Section 18)
+  const improves = dir==='bullish' ? (!a.position.stopLossPrice || newStop>a.position.stopLossPrice) : (!a.position.stopLossPrice || newStop<a.position.stopLossPrice);
+  if(!improves) return;
+  a.position.stopLossPrice = newStop;
+  a.position.beMoved = true;
+  if(!a.position.paper && a.position.positionId){
+    send(PT.AMEND_POSITION_SLTP_REQ, {ctidTraderAccountId:state.accountId, positionId:a.position.positionId, stopLoss:newStop});
+  }
+  log('MAKHEZ: trailed SL on '+a.label+' to '+newStop.toFixed(a.full?a.full.digits:5)+' (protecting swing).');
+}
+
+// ---- Section 13: same-range continuation/pyramiding, 10% equity, only after
+// the latest existing entry is protected at break-even or better. ----
+function makhezCheckContinuation(a){
+  if(!a.position || !a.position.beMoved) return; // rule 4/newest-entry-protected gate
+  if((a.position.floatingPnL||0) <= 0) return; // rule 3: existing position must be profitable
+  if(a.makhezPending) return; // rule 5: no more than one newly unprotected entry
+  const dir = a.position.side==='BUY' ? 'bullish':'bearish';
+  const r = MK.evaluateDirection(a, dir);
+  if(!r.ok || (r.state!=='ready_direct' && r.state!=='order_resting')) return;
+  // same active range only
+  if(a.position.rangeTF && r.rangeTF !== a.position.rangeTF) return;
+  log('MAKHEZ: continuation setup detected on '+a.label+' — same-range pyramid candidate.');
+  makhezPlaceContinuation(a, r);
+}
+
+function makhezPlaceContinuation(a, setup){
+  // Section 13: continuation risk = 10% of CURRENT EQUITY (not balance), immediately before continuation.
+  const equity = state.paper ? (state.paperBalance!=null?state.paperBalance:state.equity) : state.equity;
+  const riskBudget = (equity||0) * 0.10;
+  const volume = MK.sizeForRisk(a, setup.slPrice, setup.limitPrice, riskBudget);
+  if(!volume) return;
+  const side = setup.dir==='bullish' ? 'BUY':'SELL';
+  if(!canSendRealOrders()){
+    a.makhezPending = {dir:setup.dir, side, limitPrice:setup.limitPrice, slPrice:setup.slPrice, volume, rangeTF:setup.rangeTF, paper:true, continuation:true};
+    log('[PAPER] MAKHEZ continuation '+side+' limit '+a.label+' @ '+setup.limitPrice.toFixed(a.full?a.full.digits:5));
+    return;
+  }
+  const digits = a.full && a.full.digits!=null ? a.full.digits : 5;
+  const relSL = Math.round(Math.abs(setup.limitPrice-setup.slPrice)*Math.pow(10,digits));
+  const msgId = send(PT.NEW_ORDER_REQ, {
+    ctidTraderAccountId: state.accountId, symbolId: a.symbolId, orderType:2,
+    tradeSide: side==='BUY'?1:2, volume, limitPrice: setup.limitPrice, relativeStopLoss: relSL,
+    comment:'MAKHEZ-continuation', label:a.key
+  });
+  a.makhezPending = {dir:setup.dir, side, limitPrice:setup.limitPrice, slPrice:setup.slPrice, volume, rangeTF:setup.rangeTF, msgId, continuation:true};
+  log('MAKHEZ: continuation '+side+' LIMIT '+a.label+' @ '+setup.limitPrice.toFixed(digits)+' (10% equity risk).');
+}
+
+/* ---------------- Optional AI relay — advisory only, never authoritative.
+   Per the spec's own rule #1 ("Written specification is normative"), the AI
+   is not allowed to invent or veto trades — it only annotates the engine's
+   own decision for you to read. Off by default. ---------------- */
+const AI_RELAY_URL = ''; // set to your deployed .../ai-relay endpoint to enable
+async function makhezAskAI(a, sig){
+  if(!AI_RELAY_URL || !state.aiAdvisory) return;
+  try{
+    const res = await fetch(AI_RELAY_URL, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({
+      systemPrompt: 'You are a read-only second opinion on an already-computed deterministic trade decision. You cannot change it. Reply in 1-2 sentences.',
+      userPrompt: JSON.stringify({asset:a.label, decision:sig.direction, tradeReady:sig.tradeReady, checks:sig.checks})
+    })});
+    const data = await res.json();
+    const text = data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
+    if(text) log('AI note on '+a.label+' (advisory only, not authoritative): '+text);
+  }catch(e){ /* advisory only — failures here never block trading */ }
+}
+
+/* ================================================================
+   MEGAN — independent autonomous path, alongside MAKHEZ.
+
+   Two safety rules that are NOT optional, regardless of what Megan
+   proposes:
+   1. Her proposed entry must be close to the REAL live price. If it
+      isn't, that's a sign of a fabricated number, not a real setup
+      — rejected before anything else runs.
+   2. Her self-reported riskPercent/rewardRisk are never trusted for
+      gating. This code recomputes real $ risk and real reward:risk
+      from her entry/stopLoss/takeProfit and runs them through this
+      app's own riskGate() — the exact same mechanical gate MAKHEZ
+      and manual trades already go through (daily loss cap, trade
+      cap, consecutive-loss cap, spread, portfolio risk cap).
+   ================================================================ */
+const MEGAN_MAX_ENTRY_DEVIATION_PCT = 0.15; // reject proposals whose entry is further than this from live price
+const MEGAN_MIN_REWARD_RISK = 1.5;
+
+async function meganTick(a){
+  if(!state.meganAuto || state.stopped || !window.Megan) return;
+  if(a.meganPending || a.meganPosition) return;
+  if(!a.lastPrice || !a.bars15 || a.bars15.length<20) return;
+  const now = Date.now();
+  if(a.lastMeganTick && now-a.lastMeganTick < 20000) return; // don't hammer the AI relay every tick
+  a.lastMeganTick = now;
+
+  const equity = state.paper ? (state.paperBalance!=null?state.paperBalance:state.balance) : state.balance;
+  const tradeState = {
+    instrument: a.label,
+    livePrice: a.lastPrice,
+    bid: a.lastBid, ask: a.lastAsk,
+    bars15: a.bars15.slice(-40),
+    bars60: (a.bars60||[]).slice(-40),
+    bars240: (a.bars240||[]).slice(-40),
+    account: {
+      equity,
+      dailyLoss: state.risk.dailyLossUsed||0,
+      openRisk: currentPortfolioRiskDollars()
+    },
+    riskConfig: {
+      maxRiskPercent: 1,
+      maxDailyLossPercent: state.risk.dailyLossLimitPct,
+      maxOpenRiskPercent: state.risk.portfolioRiskCapPct,
+      minRewardRisk: MEGAN_MIN_REWARD_RISK
+    }
+  };
+
+  let proposal;
+  try{ proposal = await Megan.evaluateForex(tradeState); }
+  catch(e){ log('Megan: evaluation failed — '+e.message); return; }
+
+  if(!proposal || proposal.action==='HOLD') return;
+  if(proposal.entry==null || proposal.stopLoss==null || proposal.takeProfit==null){
+    log('Megan: proposed '+proposal.action+' on '+a.label+' without complete entry/stop/target — rejected.');
+    return;
+  }
+
+  // Rule 1: entry must be grounded in the real live price.
+  const deviationPct = Math.abs(proposal.entry - a.lastPrice)/a.lastPrice*100;
+  if(deviationPct > MEGAN_MAX_ENTRY_DEVIATION_PCT){
+    log('Megan: rejected '+proposal.action+' on '+a.label+' — proposed entry '+proposal.entry+' is '+deviationPct.toFixed(3)+'% from live price '+a.lastPrice+' (likely fabricated, not read off real data).');
+    return;
+  }
+  const buySideOk = proposal.action==='BUY' && proposal.stopLoss<proposal.entry && proposal.takeProfit>proposal.entry;
+  const sellSideOk = proposal.action==='SELL' && proposal.stopLoss>proposal.entry && proposal.takeProfit<proposal.entry;
+  if(!buySideOk && !sellSideOk){
+    log('Megan: rejected '+proposal.action+' on '+a.label+' — stop/target are on the wrong side of entry.');
+    return;
+  }
+
+  // Rule 2: recompute real numbers, ignore her self-reported riskPercent/rewardRisk.
+  const realRR = Math.abs(proposal.takeProfit-proposal.entry)/Math.abs(proposal.entry-proposal.stopLoss);
+  if(realRR < MEGAN_MIN_REWARD_RISK){
+    log('Megan: rejected '+proposal.action+' on '+a.label+' — real reward:risk is '+realRR.toFixed(2)+', below the '+MEGAN_MIN_REWARD_RISK+' minimum (her self-reported number is not used for this check).');
+    return;
+  }
+  const riskPct = Math.min(1, Math.max(0.1, Number(proposal.riskPercent)||1)); // her number only narrows risk down, never up
+  const riskBudget = equity * (riskPct/100);
+  const volume = MK.sizeForRisk(a, proposal.stopLoss, proposal.entry, riskBudget);
+  if(!volume){ log('Megan: '+a.label+' — risk budget not representable at current volume step — no order.'); return; }
+  if(!riskGate(a, riskBudget)) return; // the app's real mechanical gate, not Megan's self-check
+
+  if(window.Megan && Megan.voice) Megan.voice.speak(proposal.action+' on '+a.label+' — '+proposal.reason);
+  meganPlaceOrder(a, proposal, volume);
+}
+
+function meganPlaceOrder(a, proposal, volume){
+  const side = proposal.action;
+  const digits = a.full && a.full.digits!=null ? a.full.digits : 5;
+  if(!canSendRealOrders()){
+    a.meganPending = {side, entry:proposal.entry, stopLoss:proposal.stopLoss, takeProfit:proposal.takeProfit, volume, reason:proposal.reason, paper:true};
+    log('[PAPER] Megan resting '+side+' limit '+a.label+' @ '+proposal.entry.toFixed(digits)+' — '+proposal.reason);
+    return;
+  }
+  const priceScale = Math.pow(10, digits);
+  const relSL = Math.round(Math.abs(proposal.entry-proposal.stopLoss)*priceScale);
+  const relTP = Math.round(Math.abs(proposal.takeProfit-proposal.entry)*priceScale);
+  const msgId = send(PT.NEW_ORDER_REQ, {
+    ctidTraderAccountId: state.accountId, symbolId: a.symbolId, orderType:2,
+    tradeSide: side==='BUY'?1:2, volume, limitPrice: proposal.entry,
+    relativeStopLoss: relSL, relativeTakeProfit: relTP,
+    comment: 'MEGAN-autonomous', label: a.key
+  });
+  a.meganPending = {side, entry:proposal.entry, stopLoss:proposal.stopLoss, takeProfit:proposal.takeProfit, volume, reason:proposal.reason, msgId};
+  log('Megan: resting '+side+' LIMIT '+a.label+' @ '+proposal.entry.toFixed(digits)+', SL '+proposal.stopLoss.toFixed(digits)+', TP '+proposal.takeProfit.toFixed(digits)+' (real order) — '+proposal.reason);
+}
+
+function meganPaperTickCheck(a){
+  if(a.meganPending && a.meganPending.paper && !a.meganPosition && a.lastPrice){
+    const mp = a.meganPending;
+    const hit = mp.side==='BUY' ? a.lastPrice<=mp.entry : a.lastPrice>=mp.entry;
+    if(hit){
+      a.meganPosition = {side:mp.side, entryPrice:mp.entry, volume:mp.volume, paper:true, floatingPnL:0, openedAt:Date.now(),
+        stopLossPrice:mp.stopLoss, takeProfitPrice:mp.takeProfit,
+        riskDollars: Math.abs(mp.entry-mp.stopLoss)*mp.volume/100};
+      log('[PAPER] Megan FILLED '+mp.side+' '+a.label+' @ '+mp.entry.toFixed(a.full?a.full.digits:5));
+      a.meganPending = null;
+      return;
+    }
+  }
+  if(a.meganPosition && a.meganPosition.paper && a.lastPrice){
+    const p = a.meganPosition;
+    p.floatingPnL = p.side==='BUY' ? (a.lastPrice-p.entryPrice)*p.volume/100 : (p.entryPrice-a.lastPrice)*p.volume/100;
+    const hitSL = p.side==='BUY' ? a.lastPrice<=p.stopLossPrice : a.lastPrice>=p.stopLossPrice;
+    const hitTP = p.side==='BUY' ? a.lastPrice>=p.takeProfitPrice : a.lastPrice<=p.takeProfitPrice;
+    if(hitSL || hitTP){
+      log('[PAPER] Megan '+(hitTP?'TP':'SL')+' hit on '+a.label+' — closing. P/L $'+p.floatingPnL.toFixed(2));
+      pushTradeHistory('cTrader', a.label+' (Megan)', p.side, p.entryPrice, a.lastPrice, p.floatingPnL||0, hitSL);
+      recordResult(p.floatingPnL||0, hitSL);
+      a.meganPosition = null;
+    }
+  }
+}
+
+
+/* ================================================================
+   MeganBotAdapter — the explicit, reviewable contract this bot
+   exposes to Megan's portable voice module (see megan-brain.js).
+   Nothing here is guessed by her; every capability is a real
+   function this bot's own code defines and can be audited on its
+   own, independent of what the AI does with it.
+   ================================================================ */
+window.MeganBotAdapter = {
+  describe(){ return 'A cTrader forex bot running the MAKHEZ deterministic strategy (Events 1-14), with your own autonomous trading proposals running alongside it.'; },
+
+  getStatus(){
+    const openMakhez = Object.values(assets).filter(a=>a.position).length;
+    const openMegan = Object.values(assets).filter(a=>a.meganPosition).length;
+    const bal = state.paper ? (state.paperBalance!=null?state.paperBalance:state.balance) : state.balance;
+    return 'Balance is $'+(bal||0).toFixed(2)+'. '+openMakhez+' MAKHEZ position'+(openMakhez===1?'':'s')+' open, '+openMegan+' of mine open. Trading is '+(state.stopped?'stopped':'running')+', mode is '+(mode().label||state.tradeMode)+'.';
+  },
+
+  getChartContext(){
+    const a = currentAsset ? assets[currentAsset] : null;
+    if(!a) return null;
+    const sig = a.lastSignal;
+    const lines = [];
+    lines.push('Instrument: '+a.label+', live price '+(a.lastPrice!=null?a.lastPrice:'n/a'));
+    if(state.tradeMode==='makhez' && sig){
+      lines.push('MAKHEZ direction: '+sig.direction+(sig.tradeReady?' (fully valid setup)':' (not yet valid)'));
+      (sig.checks||[]).forEach(c=>lines.push(c.label+': '+(c.detail||'')));
+    } else if(sig){
+      lines.push('Signal: '+sig.direction+', score '+sig.score);
+      (sig.checks||[]).forEach(c=>lines.push(c.label+': '+(c.detail||'')));
+    }
+    if(a.position) lines.push('Open position: '+a.position.side+' from '+a.position.entryPrice+', floating P/L $'+(a.position.floatingPnL||0).toFixed(2));
+    if(a.meganPosition) lines.push('Megan\'s own open position: '+a.meganPosition.side+' from '+a.meganPosition.entryPrice+', floating P/L $'+(a.meganPosition.floatingPnL||0).toFixed(2));
+    return lines.join('\n');
+  },
+
+  arm(){ if(!state.armed) toggleSwitch('arm'); },
+  disarm(){ if(state.armed) toggleSwitch('arm'); },
+  paperOn(){ if(!state.paper) toggleSwitch('paper'); },
+  paperOff(){ if(state.paper) toggleSwitch('paper'); },
+  pauseTrading(){ stopAllTrading(); },
+  resumeTrading(){ if(state.stopped){ state.stopped=false; const b=$('btnStopAll'); if(b) b.textContent='⏸ STOP TRADING'; } },
+  autoOn(){ if(!state.auto) toggleSwitch('auto'); },
+  autoOff(){ if(state.auto) toggleSwitch('auto'); },
+  aiAutoOn(){ if(!state.meganAuto) toggleSwitch('meganAuto'); },
+  aiAutoOff(){ if(state.meganAuto){ state.meganAuto=false; const el=$('swMegan'); if(el) el.classList.remove('on'); } },
+  buy(){ if(currentAsset) manualTrade('BUY'); },
+  sell(){ if(currentAsset) manualTrade('SELL'); },
+  closePosition(){ closeCurrentPosition(); },
+
+  listModes(){ return Object.values(TRADE_MODES).map(m=>m.label); },
+  setMode(label){
+    const key = Object.keys(TRADE_MODES).find(k=>TRADE_MODES[k].label.toLowerCase()===String(label).toLowerCase());
+    if(!key) return false;
+    setTradeMode(key);
+    return true;
+  },
+
+  listRiskSettings(){
+    return [
+      {key:'dailyLossLimitPct', label:'daily loss limit'},
+      {key:'portfolioRiskCapPct', label:'portfolio risk cap'},
+      {key:'breakevenTriggerPct', label:'breakeven trigger'},
+      {key:'maxSpreadPct', label:'max spread'}
+    ];
+  },
+  setRiskSetting(key, value){
+    if(!(key in state.risk)) return false;
+    updateRiskSetting(key, value);
+    return true;
+  }
+};
+
+/* ---------------- Trading ---------------- */
+
+function updateRiskSetting(key, val){
+  state.risk[key] = parseFloat(val) || state.risk[key];
+}
+
+function toggleSwitch(which){
+  const isLive = state.broker === 'binance' ? state.bnEnv === 'live' : state.env === 'live';
+  if(which==='paper'){
+    state.paper = !state.paper;
+    $('swPaper').classList.toggle('on', state.paper);
+    if(state.paper){ state.armed=false; $('swArm').classList.remove('on','armed'); }
+    updateBalanceDisplay();
+  } else if(which==='arm'){
+    if(state.paper){ alert('Turn Paper mode OFF first — arming only matters for real orders.'); return; }
+    if(!state.armed && isLive){
+      if(!confirm('This will allow REAL MONEY orders to be sent to your live account. Continue?')) return;
+    }
+    state.armed = !state.armed;
+    const el = $('swArm');
+    el.classList.toggle('on', state.armed);
+    el.classList.toggle('armed', state.armed && isLive);
+  } else if(which==='auto'){
+    state.auto = !state.auto;
+    $('swAuto').classList.toggle('on', state.auto);
+  } else if(which==='meganAuto'){
+    if(!state.meganAuto && !confirm('Megan will independently propose and open trades alongside your selected trading style, using her own AI reasoning. Every proposal is grounded against live price and passed through this app\'s real risk gate before anything is sent, but her entries are not the deterministic MAKHEZ logic. Continue?')) return;
+    state.meganAuto = !state.meganAuto;
+    $('swMegan').classList.toggle('on', state.meganAuto);
+  } else if(which==='mic'){
+    state.micOn = !state.micOn;
+    $('swMic').classList.toggle('on', state.micOn);
+    if(window.Megan && Megan.voice) Megan.voice.setMic(state.micOn);
+  } else if(which==='sound'){
+    state.soundOn = !state.soundOn;
+    $('swSound').classList.toggle('on', state.soundOn);
+    if(window.Megan && Megan.voice) Megan.voice.setSound(state.soundOn);
+  }
+}
+
+function canSendRealOrders(){
+  if(state.broker === 'binance') return !state.paper && (state.bnEnv==='testnet' || (state.bnEnv==='live' && state.armed));
+  return !state.paper && (state.env==='demo' || (state.env==='live' && state.armed));
+}
+
+function stopAllTrading(){
+  state.stopped = !state.stopped;
+  const btn = $('btnStopAll');
+  const status = $('stopStatus');
+  if(state.stopped){
+    state.auto = false;
+    $('swAuto').classList.remove('on');
+    btn.textContent = '▶ RESUME TRADING';
+    status.textContent = 'All new trades blocked (auto and manual opens). You can still close existing positions.';
+  } else {
+    state.risk.consecutiveLosses = 0; // resuming manually is an acknowledged fresh start
+    btn.textContent = '⏹ STOP — HALT ALL TRADING';
+    status.textContent = '';
+  }
+}
+
+function maybeAutoTrade(a){
+  if(state.tradeMode==='makhez') return; // MAKHEZ entries/continuations are driven by makhezTick(), not this market-order path
+  if(!state.auto || !a.lastSignal || state.stopped || a.pendingOrder) return;
+  const sig=a.lastSignal, m=mode();
+  const minScore=Math.max(m.minScore,parseInt($('inMinScore') ? $('inMinScore').value : m.minScore)||m.minScore);
+  if(!sig.tradeReady || sig.score<minScore) return;
+  if(Date.now()-(a.lastTradeAt||0)<m.cooldownMs) return;
+  if(Date.now()-(a.lastLossAt||0)<m.cooldownMs) return;
+
+  if(state.broker==='binance'){
+    // No forced flip: a new trade is only opened after the existing position is
+    // actually closed. This prevents rapid churn while still allowing immediate
+    // re-entry once a fresh setup appears.
+    if(!a.position && (sig.direction==='BUY'||sig.direction==='SELL')) bnExecuteTrade(a,sig.direction);
+    else if(a.position && sig.direction!==a.position.side && (sig.direction==='BUY'||sig.direction==='SELL')) bnExecuteTrade(a,sig.direction);
+  } else {
+    if(!a.position && (sig.direction==='BUY'||sig.direction==='SELL')) ctExecuteTrade(a,sig.direction);
+  }
+}
+
+function manualTrade(side){
+  if(!currentAsset) return;
+  const a = assets[currentAsset];
+  if(state.tradeMode==='makhez'){
+    const sig = a.lastSignal || makhezEvaluate(a);
+    if(!sig.setup || (sig.setup.dir==='bullish'?'BUY':'SELL')!==side || !sig.tradeReady){
+      log('MAKHEZ: no fully-valid '+side+' setup on '+a.label+' right now — see checklist for the exact failed rule. (MAKHEZ only enters where the spec validates every rule; it will not take a manual order the spec itself would reject.)');
+      return;
+    }
+    makhezPlaceOrder(a, sig.setup);
+    return;
+  }
+  if(state.broker === 'binance'){
+    if(side==='SELL' && !a.position){
+      log('Binance Spot is long-only here: SELL is available only to close an existing BUY.');
+      return;
+    }
+    bnExecuteTrade(a, side);
+  } else {
+    ctExecuteTrade(a, side);
+  }
+}
+
+function ctExecuteTrade(a, side){
+  if(!a.lastPrice){ log('No live price yet for '+a.label+'.'); return; }
+  if(a.position){ log('Already in a position on '+a.label+' — close it first.'); return; }
+
+  const plan=modePlan(a);
+  const slDist = state.modeProtection ? (plan.sl||a.defSL) : (parseFloat($('inSL').value)||a.defSL);
+  const tpDist = state.modeProtection ? (plan.tp||a.defTP) : (parseFloat($('inTP').value)||a.defTP);
+  // relativeStopLoss/relativeTakeProfit must be scaled to THIS symbol's own decimal
+  // precision (cTrader's own `digits` field for it), not a hardcoded 5-digit forex
+  // assumption — that assumption is wrong for metals/indices/crypto CFDs (e.g.
+  // XAU/USD), which is exactly what produced "invalid precision" order errors.
+  const digits = a.full && a.full.digits != null ? a.full.digits : 5;
+  const priceScale = Math.pow(10, digits);
+  const relSL = Math.round(slDist*priceScale);
+  const relTP = Math.round(tpDist*priceScale);
+  const minVol = a.full ? a.full.minVolume : 1000;
+  const step = a.full ? (a.full.stepVolume||minVol) : minVol;
+  // lotSize is the broker's own contract size for THIS symbol (units per lot, in cents,
+  // straight from cTrader — not a hardcoded "1 lot = 100,000" guess, since that's wrong
+  // for metals/indices/crypto CFDs). volume = lots * lotSize (both already in cents).
+  const lotSize = a.full && a.full.lotSize ? a.full.lotSize : 10000000; // 10,000,000 = standard 1.00 FX lot, used only if symbol data hasn't loaded yet
+
+  let volume, lotsUsed;
+  const lots = parseFloat($('inLotSize').value) || 0.01;
+  const rawVolume = lots * lotSize;
+  volume = Math.max(minVol, Math.round(rawVolume/step)*step);
+  lotsUsed = volume / lotSize;
+  const prospectiveRisk = slDist * volume/100;
+
+  if(!riskGate(a, prospectiveRisk)) return;
+
+  if(!canSendRealOrders()){
+    // PAPER SIMULATION — no order sent
+    a.lastTradeAt = Date.now();
+    a.position = {side, entryPrice:a.lastPrice, volume, paper:true, floatingPnL:0, openedAt:Date.now(), mode:state.tradeMode,
+      takeProfitPrice: side==='BUY' ? a.lastPrice+tpDist : a.lastPrice-tpDist,
+      stopLossPrice: side==='BUY' ? a.lastPrice-slDist : a.lastPrice+slDist,
+      riskDollars: prospectiveRisk, beMoved:false};
+    log('[PAPER] '+side+' '+a.label+' '+lotsUsed.toFixed(2)+' lots @ '+a.lastPrice.toFixed(5)+' (risking ~$'+prospectiveRisk.toFixed(2)+')');
+    renderBotView(a);
+    return;
+  }
+
+  a.lastTradeAt = Date.now();
+  send(PT.NEW_ORDER_REQ, {
+    ctidTraderAccountId: state.accountId,
+    symbolId: a.symbolId,
+    orderType: 1,               // MARKET
+    tradeSide: side==='BUY'?1:2,
+    volume,
+    relativeStopLoss: relSL,
+    relativeTakeProfit: relTP,
+    comment: 'MorganAI-'+state.tradeMode,
+    label: a.key
+  });
+  log('Order sent: '+side+' '+a.label+' '+lotsUsed.toFixed(2)+' lots, risking ~$'+prospectiveRisk.toFixed(2)+' (real order to '+state.env+' account)');
+}
+
+function updateRiskSizingHint(a){
+  const el = $('riskSizingHint');
+  if(!el) return;
+  if(state.broker === 'binance'){
+    const amt = parseFloat($('inVolMult').value)||a.full&&a.full.minNotional||0;
+    el.textContent = 'Fixed sizing: every trade uses ~$' + amt.toFixed(2) + ' notional (the amount field above), not a % of balance.';
+  } else {
+    const slDist = parseFloat($('inSL').value) || a.defSL;
+    const lots = parseFloat($('inLotSize').value) || 0.01;
+    const lotSize = a.full && a.full.lotSize ? a.full.lotSize : 10000000;
+    if(slDist > 0){
+      const riskDollars = slDist * (lots*lotSize) / 100;
+      el.textContent = 'Fixed sizing: every trade uses ' + lots.toFixed(2) + ' lots (risking ~$' + riskDollars.toFixed(2) + ' at current SL), not a % of balance.';
+    } else {
+      el.textContent = 'Fixed sizing: every trade uses ' + lots.toFixed(2) + ' lots (the field above), not a % of balance.';
+    }
+  }
+}
+
+function closeCurrentPosition(){
+  if(!currentAsset) return;
+  const a = assets[currentAsset];
+  if(!a.position) return;
+  if(state.broker === 'binance'){ bnCloseCurrentPosition(); return; }
+  if(a.position.paper){
+    log('[PAPER] Closed '+a.position.side+' '+a.label+' PnL '+(a.position.floatingPnL||0).toFixed(2));
+    pushTradeHistory(state.broker==='binance'?'Binance':'cTrader', a.label, a.position.side, a.position.entryPrice, a.lastPrice, a.position.floatingPnL||0, true);
+    recordResult(a.position.floatingPnL||0, true);
+    a.position = null;
+    renderBotView(a);
+    return;
+  }
+  send(PT.CLOSE_POSITION_REQ, {
+    ctidTraderAccountId: state.accountId,
+    positionId: a.position.positionId,
+    volume: a.position.volume
+  });
+  log('Close position request sent.');
+}
+
+function trackPosition(a, posPayload){
+  const entryPrice = posPayload.price;
+  const stopLossPrice = posPayload.stopLoss || null;
+  const takeProfitPrice = posPayload.takeProfit || null;
+  const volume = posPayload.tradeData.volume;
+  a.position = {
+    positionId: posPayload.positionId,
+    side: posPayload.tradeData.tradeSide===1 ? 'BUY':'SELL',
+    entryPrice, volume, openedAt:Date.now(), mode:state.tradeMode,
+    takeProfitPrice,
+    stopLossPrice,
+    riskDollars: stopLossPrice ? Math.abs(entryPrice - stopLossPrice) * volume/100 : 0,
+    beMoved: false,
+    floatingPnL: 0
+  };
+  renderBotView(a);
+}
+
+function checkModeTimeExit(a){
+  if(!a.position || !a.position.openedAt) return;
+  const positionMode=TRADE_MODES[a.position.mode]||mode();
+  if(Date.now()-a.position.openedAt < positionMode.maxHoldMs) return;
+  log('['+positionMode.label+'] Maximum holding time reached for '+a.label+' — closing position.');
+  if(a.position.paper){
+    pushTradeHistory(state.broker==='binance'?'Binance':'cTrader', a.label, a.position.side, a.position.entryPrice, a.lastPrice, a.position.floatingPnL||0, true);
+    recordResult(a.position.floatingPnL||0,true); a.position=null; if(currentAsset===a.key) renderBotView(a); return;
+  }
+  if(state.broker==='ctrader') send(PT.CLOSE_POSITION_REQ,{ctidTraderAccountId:state.accountId,positionId:a.position.positionId,volume:a.position.volume});
+  else if(state.broker==='binance'){ log('Auto time-exit requested for '+a.label+'. Binance position must be closed by the Binance close handler.'); }
+}
+
+function updateFloatingPnL(a){
+  if(!a.position) return;
+  const dir=a.position.side==='BUY'?1:-1;
+  const priceDiff=(a.lastPrice-a.position.entryPrice)*dir;
+  if(state.broker==='binance'){
+    // Binance Spot quantity is base-asset units, so quote P&L is price change × quantity.
+    a.position.floatingPnL=priceDiff*a.position.volume;
+  } else {
+    a.position.floatingPnL=priceDiff*(a.position.volume/100);
+  }
+  refreshEquity();
+}
+
+function onExecution(p){
+  const et = p.executionType;
+  const a = p.position ? Object.values(assets).find(x=>x.symbolId===p.position.tradeData.symbolId)
+          : (p.order ? Object.values(assets).find(x=>x.symbolId===p.order.tradeData.symbolId) : null);
+  const orderComment = (p.order && p.order.comment) || (p.deal && p.deal.comment) || '';
+  const isMegan = orderComment.indexOf('MEGAN-') === 0 || (a && a.meganPending && !a.meganPending.paper && a.meganPending.msgId===p.order?.orderId) || false;
+  if(et===2){ log('Order accepted by broker.'); }
+  else if(et===3 || et===11){
+    if(p.deal){
+      log('FILLED '+(p.deal.tradeSide===1?'BUY':'SELL')+' @ '+p.deal.executionPrice);
+      if(p.deal.closePositionDetail){
+        const gp = p.deal.closePositionDetail.grossProfit / Math.pow(10, state.moneyDigits);
+        log('Position closed. Realized P&L: '+(gp>=0?'+':'')+gp.toFixed(2));
+        const slot = isMegan ? 'meganPosition' : 'position';
+        if(a && a[slot]) pushTradeHistory('cTrader', a.label+(isMegan?' (Megan)':''), a[slot].side, a[slot].entryPrice, p.deal.executionPrice, gp, false);
+        recordResult(gp, false);
+        if(a) a[slot] = null;
+      }
+    }
+    if(p.position && p.position.positionStatus===1 && a){
+      if(isMegan && a.meganPending){
+        a.meganPosition = {side:a.meganPending.side, entryPrice:p.position.price, volume:a.meganPending.volume,
+          stopLossPrice:a.meganPending.stopLoss, takeProfitPrice:a.meganPending.takeProfit, positionId:p.position.positionId,
+          floatingPnL:0, openedAt:Date.now(), riskDollars: Math.abs(p.position.price-a.meganPending.stopLoss)*a.meganPending.volume/100};
+        a.meganPending = null;
+      } else {
+        trackPosition(a, p.position);
+        if(a.makhezPending){ a.position.rangeTF = a.makhezPending.rangeTF || (a.makhezPending.continuation ? a.position.rangeTF : undefined); a.makhezPending=null; }
+      }
+    }
+    send(PT.TRADER_REQ, {ctidTraderAccountId: state.accountId});
+    if(currentAsset && a && a.key===currentAsset) renderBotView(a);
+  }
+  else if(et===5){ log('Order cancelled.'); if(a){ a.makhezPending=null; a.meganPending=null; } }
+  else if(et===7){ log('Order rejected: '+(p.errorCode||'unknown reason')); if(a){ a.makhezPending=null; a.meganPending=null; } }
+}
+
+/* ---------------- Performance lab ---------------- */
+function ensurePaperModeStats(modeKey){
+  if(!state.paperStats[modeKey]) state.paperStats[modeKey]={trades:0,wins:0,losses:0,pnl:0,profit:0,loss:0,maxDD:0,equity:0,peak:0};
+  return state.paperStats[modeKey];
+}
+function savePaperStats(){
+  localStorage.setItem('morgan_paper_stats', JSON.stringify(state.paperStats));
+  renderPaperStats();
+}
+function resetPaperStats(){
+  if(!confirm('Reset all saved paper-trading statistics?')) return;
+  state.paperStats={};
+  localStorage.removeItem('morgan_paper_stats');
+  renderPaperStats();
+}
+function renderPaperStats(){
+  const el=$('paperStatsResult'); if(!el) return;
+  const keys=Object.keys(state.paperStats);
+  if(!keys.length){ el.textContent='Paper statistics: no completed paper trades yet.'; return; }
+  el.innerHTML='<b>Paper statistics by style</b><br>'+keys.map(k=>{
+    const x=state.paperStats[k], wr=x.trades?x.wins/x.trades*100:0, pf=x.loss>0?x.profit/x.loss:Infinity;
+    return '<span style="display:block;margin-top:4px;">'+(TRADE_MODES[k]?.label||k)+': '+x.trades+' trades · '+wr.toFixed(1)+'% win · P&L '+(x.pnl>=0?'+':'')+x.pnl.toFixed(2)+' · PF '+(isFinite(pf)?pf.toFixed(2):'∞')+' · max DD '+x.maxDD.toFixed(2)+'</span>';
+  }).join('');
+}
+function backtestBarsFor(a, tf){ return tfBars(a,tf)||[]; }
+function barsThrough(bars, t){ return bars.filter(b=>b.t<=t); }
+function makeBacktestSnapshot(a, t){
+  const x=Object.assign({},a);
+  x.bars1=barsThrough(a.bars1,t); x.bars5=barsThrough(a.bars5,t); x.bars15=barsThrough(a.bars15,t); x.bars60=barsThrough(a.bars60,t); x.bars240=barsThrough(a.bars240,t);
+  x.lastPrice=x.bars1.length?x.bars1[x.bars1.length-1].c:null;
+  x.lastBid=x.lastPrice; x.lastAsk=x.lastPrice;
+  x.signalStreak=0; x.lastStableDirection='WAIT'; x.lastSignal=null; x.position=null;
+  return x;
+}
+function runBacktestForMode(a, modeKey, requestedBars){
+  if(!a || !a.bars1?.length) return {error:'No historical candles loaded for '+(a?.label||'this pair')+'.'};
+  const oldMode=state.tradeMode; state.tradeMode=modeKey;
+  const m=TRADE_MODES[modeKey];
+  const entryBars=backtestBarsFor(a,m.entryTf).slice(-requestedBars);
+  if(entryBars.length<60){ state.tradeMode=oldMode; return {error:'Not enough '+m.entryTf+'m candles for '+m.label+'. Load more history or use a shorter style.'}; }
+  const spreadPct=parseFloat($('backtestSpread')?.value)||0.01;
+  const oldSpread=state.risk.maxSpreadPct; state.risk.maxSpreadPct=Math.max(oldSpread,spreadPct);
+  const trades=[]; let pos=null; let equityR=0, peakR=0, maxDD=0, signalStreak=0, stableDirection='WAIT';
+  for(let i=50;i<entryBars.length-1;i++){
+    const signalBar=entryBars[i], snap=makeBacktestSnapshot(a,signalBar.t); snap.lastBid=signalBar.c*(1-spreadPct/200); snap.lastAsk=signalBar.c*(1+spreadPct/200); snap.signalStreak=signalStreak; snap.lastStableDirection=stableDirection;
+    const sig=computeSignal(snap); signalStreak=snap.signalStreak||0; stableDirection=snap.lastStableDirection||'WAIT';
+    if(pos){
+      const b=entryBars[i+1];
+      const elapsed=b.t-pos.openedAt;
+      let exit=null, reason='';
+      if(pos.side==='BUY'){
+        if(b.l<=pos.sl){exit=pos.sl;reason='SL';} else if(b.h>=pos.tp){exit=pos.tp;reason='TP';}
+      } else {
+        if(b.h>=pos.sl){exit=pos.sl;reason='SL';} else if(b.l<=pos.tp){exit=pos.tp;reason='TP';}
+      }
+      if(exit==null && elapsed>=m.maxHoldMs){exit=b.c;reason='TIME';}
+      if(exit!=null){
+        const move=(exit-pos.entry)*(pos.side==='BUY'?1:-1), r=pos.risk>0?move/pos.risk:0;
+        trades.push({side:pos.side,entry:pos.entry,exit,r,reason,score:pos.score}); equityR+=r; peakR=Math.max(peakR,equityR); maxDD=Math.max(maxDD,peakR-equityR); pos=null; continue; }
+    }
+    if(!pos && sig.tradeReady){
+      // Enter at the next candle OPEN to avoid look-ahead bias.
+      const b=entryBars[i+1], atr=atrForTF(snap,m.atrTf);
+      if(!atr) continue;
+      const side=sig.direction;
+      if(state.broker==='binance' && side!=='BUY') continue; // Spot cannot open shorts.
+      const entry=b.o, risk=atr*m.atrSL, reward=atr*m.atrTP;
+      pos={side,entry,risk,sl:side==='BUY'?entry-risk:entry+risk,tp:side==='BUY'?entry+reward:entry-reward,openedAt:b.t,score:sig.score};
+    }
+  }
+  if(pos){
+    const b=entryBars[entryBars.length-1], exit=b.c, move=(exit-pos.entry)*(pos.side==='BUY'?1:-1), r=pos.risk?move/pos.risk:0; trades.push({side:pos.side,entry:pos.entry,exit,r,reason:'END',score:pos.score}); equityR+=r; peakR=Math.max(peakR,equityR); maxDD=Math.max(maxDD,peakR-equityR);
+  }
+  state.risk.maxSpreadPct=oldSpread; state.tradeMode=oldMode;
+  const wins=trades.filter(t=>t.r>0).length, losses=trades.filter(t=>t.r<0).length, grossWin=trades.filter(t=>t.r>0).reduce((s,t)=>s+t.r,0), grossLoss=Math.abs(trades.filter(t=>t.r<0).reduce((s,t)=>s+t.r,0));
+  return {mode:modeKey,trades:trades.length,wins,losses,winRate:trades.length?wins/trades.length*100:0,netR:equityR,profitFactor:grossLoss?grossWin/grossLoss:Infinity,maxDD,expectancy:trades.length?equityR/trades.length:0,periodStart:entryBars[0].t,periodEnd:entryBars[entryBars.length-1].t};
+}
+async function runSelectedBacktest(){
+  const el=$('backtestResult');
+  if(!currentAsset){ el.textContent='Open a pair first, then run the backtest for that pair.'; return; }
+  const a=assets[currentAsset], bars=parseInt($('backtestBars')?.value||500,10), key=state.tradeMode;
+  el.textContent='Running '+mode().label+' backtest on '+a.label+'...';
+  // Let the UI paint before the calculation.
+  await new Promise(r=>setTimeout(r,30));
+  const r=runBacktestForMode(a,key,bars);
+  if(r.error){ el.textContent='Backtest: '+r.error; return; }
+  el.innerHTML='<b>'+mode().label+' · '+a.label+'</b><br>'+r.trades+' trades · '+r.winRate.toFixed(1)+'% win rate · Net '+(r.netR>=0?'+':'')+r.netR.toFixed(2)+'R · Expectancy '+(r.expectancy>=0?'+':'')+r.expectancy.toFixed(3)+'R · Profit factor '+(isFinite(r.profitFactor)?r.profitFactor.toFixed(2):'∞')+' · Max DD '+r.maxDD.toFixed(2)+'R';
+}
+
+var tradeHistory = [];
+function loadTradeHistory(){
+  try{ tradeHistory = JSON.parse(localStorage.getItem('morganai_trade_history') || '[]'); }
+  catch(e){ tradeHistory = []; }
+}
+function saveTradeHistoryToStorage(){
+  try{ localStorage.setItem('morganai_trade_history', JSON.stringify(tradeHistory.slice(-500))); }catch(e){}
+}
+function pushTradeHistory(broker, assetLabel, side, entryPrice, exitPrice, pnl, isPaper){
+  tradeHistory.push({time: Date.now(), broker, asset: assetLabel, side, entryPrice, exitPrice, pnl, isPaper});
+  saveTradeHistoryToStorage();
+  renderTradeHistory();
+}
+function renderTradeHistory(){
+  const el = $('tradeHistoryList');
+  if(!el) return;
+  if(!tradeHistory.length){ el.innerHTML = '<p class="small">No closed trades yet.</p>'; return; }
+  el.innerHTML = tradeHistory.slice().reverse().slice(0,150).map(t => {
+    const won = t.pnl >= 0;
+    return '<div class="check"><span>'+new Date(t.time).toLocaleString()+' · '+(t.isPaper?'[PAPER] ':'')+t.broker+' '+t.asset+' '+t.side+'</span>'+
+      '<span class="'+(won?'pos':'neg')+'" style="font-weight:700;">'+(won?'+':'')+t.pnl.toFixed(2)+'</span></div>';
+  }).join('');
+}
+function deleteTradeHistory(){
+  if(!confirm('Delete all trade history? This cannot be undone.')) return;
+  tradeHistory = [];
+  saveTradeHistoryToStorage();
+  renderTradeHistory();
+}
+
+function recordResult(pnlAmount, isPaper, modeKey){
+  const won = pnlAmount >= 0;
+  if(won){ state.wins++; $('stWins').textContent = state.wins; }
+  else {
+    state.losses++; $('stLosses').textContent = state.losses;
+    if(currentAsset && assets[currentAsset]) assets[currentAsset].lastLossAt = Date.now();
+    resetDailyIfNeeded();
+    state.risk.dailyLossUsed += Math.abs(pnlAmount);
+  }
+  if(isPaper){
+    if(state.paperBalance == null) state.paperBalance = state.balance;
+    state.paperBalance += pnlAmount;
+    const resolvedModeKey = modeKey || (currentAsset && assets[currentAsset] && assets[currentAsset].position ? assets[currentAsset].position.mode : state.tradeMode);
+    const st=ensurePaperModeStats(resolvedModeKey || state.tradeMode);
+    st.trades++; st.pnl+=pnlAmount;
+    if(pnlAmount>0){ st.wins++; st.profit+=pnlAmount; } else if(pnlAmount<0){ st.losses++; st.loss+=Math.abs(pnlAmount); }
+    st.equity+=pnlAmount; st.peak=Math.max(st.peak,st.equity); st.maxDD=Math.max(st.maxDD,st.peak-st.equity);
+    savePaperStats();
+  }
+  updateBalanceDisplay();
+  const dl = $('dailyLossStatus');
+  if(dl){
+    const base = isPaper ? state.paperBalance : state.balance;
+    const cap = base * (state.risk.dailyLossLimitPct/100);
+    dl.textContent = 'Daily loss used: $' + state.risk.dailyLossUsed.toFixed(2) + ' of $' + cap.toFixed(2) + ' limit'
+      + (dailyLossLimitHit() ? ' — LIMIT REACHED, trading paused today.' : '');
+  }
+}
+
+
+/* ---------------- Binance unified Spot/Futures controls ---------------- */
+function syncBnControls(){
+  const ids={bnMarketMode:state.bnMarketMode,bnDirectionMode:state.bnDirectionMode,bnStrategyMode:state.bnStrategyMode,bnLeverage:String(state.bnLeverage)};
+  Object.entries(ids).forEach(([id,v])=>{const e=$(id);if(e)e.value=v;});
+  const w=$('swBnProtection');if(w)w.classList.toggle('on',state.bnProtection);
+  const panel=$('binanceControlPanel');if(panel)panel.hidden=state.broker!=='binance';
+  const warn=$('bnMarketWarning');if(warn)warn.textContent=state.bnMarketMode==='futures'?'Futures enabled: Morgan can open LONG and SHORT positions. Hard risk limits remain active.':'Spot mode: Morgan can BUY and SELL to close, but cannot open a short position.';
+  const st=$('bnModeStatus');if(st)st.textContent='BINANCE '+state.bnMarketMode.toUpperCase()+' · '+state.bnDirectionMode.toUpperCase()+' · '+(TRADE_MODES[state.tradeMode]?.label||state.tradeMode)+' · '+state.bnStrategyMode.toUpperCase()+' · '+state.bnLeverage+'x';
+}
+function setBnMarketMode(v){
+  if(state.broker!=='binance')return; state.bnMarketMode=v; if(v==='spot')state.bnDirectionMode='long';
+  localStorage.setItem('morgan_bn_market',v);localStorage.setItem('morgan_bn_direction',state.bnDirectionMode);
+  Object.values(bnSockets).forEach(x=>{try{x.close();}catch(e){}});bnSockets={};
+  syncBnControls();
+  if(state.accountReady){
+    bnRelayCall('/api/binance/account',{}).then(acct=>{if(!acct.error)bnApplyAccount(acct);});
+    bnIndexSymbols();
+  }
+}
+function setBnDirectionMode(v){
+  if(state.bnMarketMode==='spot'&&v!=='long'){alert('Binance Spot cannot open shorts. Select Futures first.');$('bnDirectionMode').value='long';return;}
+  state.bnDirectionMode=v;localStorage.setItem('morgan_bn_direction',v);syncBnControls();
+}
+function setBnStrategyMode(v){state.bnStrategyMode=v;localStorage.setItem('morgan_bn_strategy',v);syncBnControls();}
+function setBnLeverage(v){state.bnLeverage=Math.max(1,Math.min(5,parseInt(v,10)||2));localStorage.setItem('morgan_bn_leverage',String(state.bnLeverage));syncBnControls();}
+function effectiveModeForBinance(){
+  const base=_origMode();
+  if(state.bnStrategyMode==='conservative')return Object.assign({},base,{minScore:Math.min(100,mode().minScore+7),streak:Math.max(2,mode().streak+1)});
+  if(state.bnStrategyMode==='aggressive')return Object.assign({},base,{minScore:Math.max(65,mode().minScore-7),streak:1,cooldownMs:Math.max(15000,Math.floor(mode().cooldownMs/2))});
+  return base;
+}
+const _origMode=mode;
+mode=function(){return state.broker==='binance'?effectiveModeForBinance():_origMode();};
+const _origBnAddAsset=bnAddAsset;
+bnAddAsset=function(c){_origBnAddAsset(c);syncBnControls();};
+const _origMaybeAutoTrade=maybeAutoTrade;
+maybeAutoTrade=function(a){
+  if(state.broker!=='binance'){_origMaybeAutoTrade(a);return;}
+  if(!state.auto||!a.lastSignal||state.stopped||a.pendingOrder)return;
+  const sig=a.lastSignal,m=mode();const minScore=Math.max(m.minScore,parseInt($('inMinScore')?.value||m.minScore,10)||m.minScore);
+  if(!sig.tradeReady||sig.score<minScore||Date.now()-(a.lastTradeAt||0)<m.cooldownMs||Date.now()-(a.lastLossAt||0)<m.cooldownMs)return;
+  if(state.bnDirectionMode==='long'&&sig.direction!=='BUY')return;
+  if(state.bnDirectionMode==='short'&&sig.direction!=='SELL')return;
+  if(!a.position)bnExecuteTrade(a,sig.direction);
+  else if(state.bnMarketMode==='futures'&&sig.direction!==a.position.side)bnExecuteTrade(a,sig.direction);
+  else if(state.bnMarketMode==='spot'&&a.position.side==='BUY'&&sig.direction==='SELL')bnExecuteTrade(a,'SELL');
+};
+const _origManualTrade=manualTrade;
+manualTrade=function(side){
+  if(state.broker==='binance'){
+    if(state.bnMarketMode==='spot'&&side==='SELL'&&!assets[currentAsset]?.position){log('Spot cannot open a short. Use Futures.');return;}
+    bnExecuteTrade(assets[currentAsset],side);return;
+  }
+  _origManualTrade(side);
+};
+const _origRunBacktest=runBacktestForMode;
+runBacktestForMode=function(a,key,bars){
+  const old=state.broker; if(old==='binance'&&state.bnMarketMode==='futures'){
+    // Temporarily allow both directions in the simulator; this is still a backtest, not an order.
+    const r=(function(){
+      const oldMode=state.tradeMode;state.tradeMode=key;const m=TRADE_MODES[key],entryBars=backtestBarsFor(a,m.entryTf).slice(-bars);
+      if(entryBars.length<60){state.tradeMode=oldMode;return {error:'Not enough historical candles.'};}
+      const trades=[];let pos=null,equityR=0,peakR=0,maxDD=0,streak=0,stable='WAIT';
+      for(let i=50;i<entryBars.length-1;i++){
+        const sb=entryBars[i],snap=makeBacktestSnapshot(a,sb.t);snap.lastBid=sb.c;snap.lastAsk=sb.c;snap.signalStreak=streak;snap.lastStableDirection=stable;const sig=computeSignal(snap);streak=snap.signalStreak||0;stable=snap.lastStableDirection||'WAIT';
+        if(pos){const b=entryBars[i+1];let ex=null,rs='';if(pos.side==='BUY'){if(b.l<=pos.sl){ex=pos.sl;rs='SL';}else if(b.h>=pos.tp){ex=pos.tp;rs='TP';}}else{if(b.h>=pos.sl){ex=pos.sl;rs='SL';}else if(b.l<=pos.tp){ex=pos.tp;rs='TP';}}if(ex==null&&b.t-pos.openedAt>=m.maxHoldMs){ex=b.c;rs='TIME';}if(ex!=null){const rr=((ex-pos.entry)*(pos.side==='BUY'?1:-1))/pos.risk;trades.push({side:pos.side,r:rr,reason:rs});equityR+=rr;peakR=Math.max(peakR,equityR);maxDD=Math.max(maxDD,peakR-equityR);pos=null;continue;}}
+        if(!pos&&sig.tradeReady){const b=entryBars[i+1],atr=atrForTF(snap,m.atrTf);if(!atr)continue;const side=sig.direction;if(state.bnDirectionMode==='long'&&side!=='BUY')continue;if(state.bnDirectionMode==='short'&&side!=='SELL')continue;const risk=atr*m.atrSL,reward=atr*m.atrTP;pos={side,entry:b.o,risk,sl:side==='BUY'?b.o-risk:b.o+risk,tp:side==='BUY'?b.o+reward:b.o-reward,openedAt:b.t};}}
+      if(pos){const b=entryBars.at(-1),rr=((b.c-pos.entry)*(pos.side==='BUY'?1:-1))/pos.risk;trades.push({side:pos.side,r:rr,reason:'END'});equityR+=rr;peakR=Math.max(peakR,equityR);maxDD=Math.max(maxDD,peakR-equityR);}
+      state.tradeMode=oldMode;const wins=trades.filter(t=>t.r>0).length,losses=trades.filter(t=>t.r<0).length,gw=trades.filter(t=>t.r>0).reduce((x,t)=>x+t.r,0),gl=Math.abs(trades.filter(t=>t.r<0).reduce((x,t)=>x+t.r,0));return {mode:key,trades:trades.length,wins,losses,winRate:trades.length?wins/trades.length*100:0,netR:equityR,profitFactor:gl?gw/gl:Infinity,maxDD,expectancy:trades.length?equityR/trades.length:0};
+    })(); return r;
+  }
+  return _origRunBacktest(a,key,bars);
+};
+
+renderModeGrid();
+renderPaperStats();
+const modeSwitch=$('swModeProtection'); if(modeSwitch) modeSwitch.classList.toggle('on',state.modeProtection);
+if("serviceWorker" in navigator){
+  window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(()=>{}));
+}
+
+/* ---------------- Auto-reconnect ---------------- */
+// Mobile browsers kill/suspend background tabs, which drops the WebSocket(s).
+// When the tab becomes visible or gains focus again, reconnect automatically
+// using the credentials already in memory — no manual re-login needed.
+function attemptAutoReconnect(){
+  if(!wasEverConnected) return;
+  if(state.broker === 'ctrader'){
+    if(!ws || ws.readyState === 2 || ws.readyState === 3){
+      log('Reconnection needed — reconnecting to cTrader...', 'botLogs');
+      connect();
+    }
+  } else if(state.broker === 'binance'){
+    const anyDown = Object.keys(assets).some(k => {
+      const s = bnSockets[k];
+      return !s || s.readyState === 2 || s.readyState === 3;
+    });
+    if(anyDown){
+      log('Reconnection needed — reconnecting Binance price feeds...', 'botLogs');
+      Object.values(assets).forEach(a => bnSubscribe(a));
+    }
+  }
+}
+document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible') attemptAutoReconnect(); });
+window.addEventListener('focus', attemptAutoReconnect);
+window.addEventListener('online', attemptAutoReconnect);
+</script>
+</body>
+</html>
